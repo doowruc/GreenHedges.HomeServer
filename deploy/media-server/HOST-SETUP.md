@@ -9,7 +9,7 @@ sized for TVs (no server shows HEIC on Roku), in a share of its own on the old f
 [`photos/media-photos.sh`](photos/media-photos.sh).
 
 **First:** Docker (Libre collector's [HOST-SETUP §9](../libre/HOST-SETUP.md)), Caddy
-([deploy/caddy/HOST-SETUP.md](../caddy/HOST-SETUP.md)) and the **RAM upgrade**: each server is capped at 2 GB, the
+([deploy/caddy/HOST-SETUP.md](../caddy/HOST-SETUP.md)) and the **RAM upgrade** (done 2026-11-28: 32 GB): each server is capped at 2 GB, the
 photo job at 1.5 GB.
 
 | Where | What |
