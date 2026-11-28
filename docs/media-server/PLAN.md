@@ -6,7 +6,7 @@ keeps the files and goes on sharing them over SMB until the home server's hard d
 them from there, then from the drives.
 
 **Status:** planned 2026-11-24; deploy files written 2026-11-26 (`deploy/media-server/`, step 2). Nothing deployed.
-Waits for the RAM upgrade (see "Before it starts").
+The RAM upgrade it waited for is done (2026-11-28, see "Before it starts").
 
 ## What it has to do
 
@@ -69,10 +69,10 @@ watched most, whichever server wins; burn-in stays for the rest.
 
 ## Before it starts
 
-- **RAM.** The box has 6.7 GiB usable, and on 2026-11-24 (Home Assistant just added) **2.6 GiB was available, with
-  800 MiB in swap**. A media server wants 1-2 GB, two of them side by side more, and transcodes want memory too (see
-  "Transcode scratch space"). The 2 × 16 GB upgrade, already the next hardware step, goes in **first**. Without it, the
-  fallback is one server at a time, with Plex given a week and then stopped.
+- **RAM (done 2026-11-28).** On the stock 8 GB the box had 6.7 GiB usable, and on 2026-11-24 (Home Assistant just
+  added) only **2.6 GiB was available, with 800 MiB in swap**. A media server wants 1-2 GB, two of them side by side
+  more, and transcodes want memory too (see "Transcode scratch space"), so the 2 × 16 GB upgrade went in first: 30 GiB
+  usable, about 26 GiB available after boot with everything running. Both servers can run side by side.
 - **A test set.** A handful of real files that cover the hard cases, written down in the private notes with what each
   should do:
   - 1080p H.264 with a PGS track
@@ -167,7 +167,7 @@ The exception is noted in `SERVER.md`'s port table and firewall line when it's m
 
 Transcodes write video segments continuously, and the NVMe is at **57% of its rated writes**. So the transcode folder
 is a **tmpfs** (in memory), 1 GB to start, inside each container's memory cap; with throttling and segment deletion
-on, a stream needs far less than that. It's sized up after the RAM upgrade if a 4K transcode needs it.
+on, a stream needs far less than that. It's sized up if a 4K transcode needs it (there's room since the RAM upgrade).
 
 Metadata, artwork and Jellyfin's trickplay images (scrub-bar previews) **do** go on the NVMe. Trickplay is off at first:
 generating it for a whole library is a lot of writes and CPU for a nicety.
@@ -210,7 +210,7 @@ heartbeat and Mac pull. Not the cache or metadata (rebuilt by a rescan).
 
 ## Steps
 
-1. **RAM upgrade** (the DXP2800 GT's own step).
+1. **(done) RAM upgrade** (the DXP2800 GT's own step): 32 GB, 2026-11-28.
 2. **(written) PR: deploy files.** `deploy/media-server/` with the compose files (Jellyfin, Plex), `deploy-media-server.sh`
    (copy, validate, pull, start, check each answers), the photo job's script and timer, and `HOST-SETUP.md` (the
    `media` user, the read-only SMB account and mounts, the folders, the graphics group, the LAN ports);

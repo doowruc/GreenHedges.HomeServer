@@ -131,7 +131,7 @@ Host networking comes back only with Matter or Bluetooth.
   no host networking, devices or `privileged` that is contained like the other Docker services. (The linuxserver image
   can run as a non-root user, but the official image is what HA supports.)
 - **Memory:** HA uses about 300-600 MB; capped at **1 GB** (3.6 GiB was available with everything running,
-  2026-11-20).
+  2026-11-20, on the stock 8 GB; 32 GB since 2026-11-28, about 26 GiB available).
 - **Health check:** HA's front page on `127.0.0.1:8123`.
 - **Time zone:** `TZ=Europe/London`.
 
