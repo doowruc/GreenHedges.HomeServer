@@ -285,20 +285,16 @@ ttt ~/.ssh/authorized_keys
 printf '%s\n' 'https://hc-ping.com/<uuid>' > ~/.config/librecollector/backup-ping-url && chmod 600 ~/.config/librecollector/backup-ping-url
 ```
 
-**Run a pull straight away**, from the Mac, while you're at it:
+**Run a pull straight away**, from the Mac, now the key is in:
 
 ```bash
 ~/.local/bin/librecollector-pull-backups
 ```
 
-**Do this every time the installer runs** (a new service, or `deploy/mac/pull-backups.sh` changed). The installer writes a new copy of the pull script, and Bitdefender treats it as a changed program: it asks whether to allow it the first time it runs. If that's the 09:00 job and nobody answers, the prompt times out, Bitdefender blocks the script and the pull fails. Running it by hand straight away gets the prompt while you're there to allow it. After a change to the pull script, reinstall and run every service's pull:
+**Every install needs a run straight away.** The installer writes a new copy of the pull script, and Little Snitch treats it as a changed program: it asks whether to allow its connection the first time it runs. If that's the 09:00 job and nobody answers, the alert times out, Little Snitch denies the connection and the pull fails. A run by hand gets the alert while you're there to allow it. On a first install that's the command above (the host has to accept the key first); when the installer re-runs (the key already exists) it runs the pull itself at the end. So after a change to `deploy/mac/pull-backups.sh`, reinstall every service, at the Mac, and allow each alert:
 
 ```bash
-for s in libre weather vehicle-manager pay-and-pensions utilities presents sure freshrss; do deploy/mac/install-backup-pull.sh "$s" > /dev/null; done
-```
-
-```bash
-for s in librecollector weathercollector vehiclemanager payandpensions utilities presents sure freshrss; do ~/.local/bin/$s-pull-backups; done
+for s in libre weather vehicle-manager pay-and-pensions utilities presents sure freshrss; do deploy/mac/install-backup-pull.sh "$s"; done
 ```
 
 Backups land in `~/Backups/LibreCollector` (30 kept), which Time Machine also covers.

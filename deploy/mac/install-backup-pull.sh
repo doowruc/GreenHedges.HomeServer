@@ -2,8 +2,9 @@
 # One-off setup on the Mac for one service: backup SSH key, the pull script, and a daily launchd job.
 #   deploy/mac/install-backup-pull.sh <libre|weather|vehicle-manager|pay-and-pensions|utilities|presents|sure|freshrss>
 # Safe to re-run (updates the script and job, keeps the existing key).
-# After every run, run the pull once by hand (it prints the command): Bitdefender asks to allow a changed script
-# the first time it runs, and if nobody answers at 09:00 it blocks it and the pull fails.
+# On a re-run it then runs the pull once: Little Snitch asks about a changed script the first time it connects, and
+# if nobody answers at 09:00 the alert times out, the connection is denied and the pull fails. On a first run (new
+# key) the host doesn't accept the key yet, so it prints the command to run once the authorized_keys line is in.
 # Reads, from the environment or deploy/local.env, for the service's prefix P (LIBRECOLLECTOR,
 # WEATHERCOLLECTOR, VEHICLEMANAGER, PAYANDPENSIONS, UTILITIES, PRESENTS, SURE or FRESHRSS): P_USER and P_HOST (else COLLECTORS_USER /
 # COLLECTORS_HOST), and optionally P_BACKUP_DIR and P_LAUNCHD_LABEL. It saves them in
@@ -43,7 +44,9 @@ BIN="$HOME/.local/bin/$NAME-pull-backups"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/$NAME-pull-backups.log"
 
+NEW_KEY=false
 if [ ! -f "$KEY" ]; then
+  NEW_KEY=true
   # No passphrase: the job runs unattended. The host limits this key to read-only rsync of the backups folder.
   ssh-keygen -q -t ed25519 -N "" -C "$NAME-backup-pull" -f "$KEY"
 fi
@@ -80,9 +83,17 @@ echo "Add this line to ~/.ssh/authorized_keys for $REMOTE_USER on the host (one 
 echo
 echo "command=\"/usr/bin/rrsync -ro /var/lib/$NAME/backups/\",restrict $(cat "$KEY.pub")"
 echo
-echo "Then run a pull now, so Bitdefender asks to allow the new script while you are here (not at 09:00, when nobody answers):"
-echo
-echo "$BIN"
+
+# Run the new script now, so Little Snitch asks about it while someone is here to allow it (see the header).
+if $NEW_KEY; then
+  echo "Once that line is in, run a pull straight away, so Little Snitch asks about the new script while you are here:"
+  echo
+  echo "$BIN"
+else
+  echo "Running a pull now, so Little Snitch asks about the new script while you are here (allow it if it does):"
+  echo
+  "$BIN" || echo "The pull failed: see above, fix it, then run $BIN" >&2
+fi
 
 exit
 }

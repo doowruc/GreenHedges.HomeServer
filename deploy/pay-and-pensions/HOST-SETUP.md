@@ -163,7 +163,7 @@ printf '%s\n' 'https://hc-ping.com/<uuid>' > ~/.config/payandpensions/backup-pin
 ~/.local/bin/payandpensions-pull-backups
 ```
 
-Run it now, and again whenever the installer is re-run, so you can allow it in Bitdefender (see the Libre collector's HOST-SETUP, "Run a pull straight away").
+Run it straight away so you can allow it in Little Snitch; when the installer re-runs, it runs the pull itself (see the Libre collector's HOST-SETUP, "Run a pull straight away").
 
 ## Updating
 

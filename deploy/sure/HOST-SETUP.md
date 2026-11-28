@@ -153,7 +153,7 @@ of `/var/lib/sure/backups/`). Then try it once:
 ~/.local/bin/sure-pull-backups
 ```
 
-Run it now, and again whenever the installer is re-run, so you can allow it in Bitdefender (see the Libre collector's HOST-SETUP, "Run a pull straight away").
+Run it straight away so you can allow it in Little Snitch; when the installer re-runs, it runs the pull itself (see the Libre collector's HOST-SETUP, "Run a pull straight away").
 
 It ends `ok: newest is sure-….dump.gz`. Optionally put a healthchecks.io ping URL for the pull in
 `~/.config/sure/backup-ping-url`, as for the other services.
