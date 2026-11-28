@@ -164,6 +164,8 @@ printf '%s\n' 'https://hc-ping.com/<uuid>' > ~/.config/vehiclemanager/backup-pin
 ~/.local/bin/vehiclemanager-pull-backups
 ```
 
+Run it straight away so you can allow it in Little Snitch; when the installer re-runs, it runs the pull itself (see the Libre collector's HOST-SETUP, "Run a pull straight away").
+
 ## 9. Afterwards (on the Mac)
 
 Don't run the app locally against the real data again (its nightly jobs would send twice). For development, point

@@ -142,6 +142,8 @@ of `/var/lib/freshrss/backups/`). Then try it once:
 ~/.local/bin/freshrss-pull-backups
 ```
 
+Run it straight away so you can allow it in Little Snitch; when the installer re-runs, it runs the pull itself (see the Libre collector's HOST-SETUP, "Run a pull straight away").
+
 It ends `ok: newest is freshrss-….tar.gz`. Optionally put a healthchecks.io ping URL for the pull in
 `~/.config/freshrss/backup-ping-url`, as for the other services.
 

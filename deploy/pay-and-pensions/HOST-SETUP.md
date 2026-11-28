@@ -163,6 +163,8 @@ printf '%s\n' 'https://hc-ping.com/<uuid>' > ~/.config/payandpensions/backup-pin
 ~/.local/bin/payandpensions-pull-backups
 ```
 
+Run it straight away so you can allow it in Little Snitch; when the installer re-runs, it runs the pull itself (see the Libre collector's HOST-SETUP, "Run a pull straight away").
+
 ## Updating
 
 Change the app in a PR, then `deploy/pay-and-pensions/deploy.sh` (or `deploy/deploy.sh all`). Schema changes are EF

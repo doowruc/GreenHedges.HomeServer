@@ -166,6 +166,8 @@ printf '%s\n' 'https://hc-ping.com/<uuid>' > ~/.config/presents/backup-ping-url 
 ~/.local/bin/presents-pull-backups
 ```
 
+Run it straight away so you can allow it in Little Snitch; when the installer re-runs, it runs the pull itself (see the Libre collector's HOST-SETUP, "Run a pull straight away").
+
 ## Updating
 
 Change the app in a PR, then `deploy/presents/deploy.sh` (or `deploy/deploy.sh all`). Schema changes are EF

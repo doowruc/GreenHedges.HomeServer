@@ -285,10 +285,16 @@ ttt ~/.ssh/authorized_keys
 printf '%s\n' 'https://hc-ping.com/<uuid>' > ~/.config/librecollector/backup-ping-url && chmod 600 ~/.config/librecollector/backup-ping-url
 ```
 
-Test a pull now, from the Mac:
+**Run a pull straight away**, from the Mac, now the key is in:
 
 ```bash
 ~/.local/bin/librecollector-pull-backups
+```
+
+**Every install needs a run straight away.** The installer writes a new copy of the pull script, and Little Snitch treats it as a changed program: it asks whether to allow its connection the first time it runs. If that's the 09:00 job and nobody answers, the alert times out, Little Snitch denies the connection and the pull fails. A run by hand gets the alert while you're there to allow it. On a first install that's the command above (the host has to accept the key first); when the installer re-runs (the key already exists) it runs the pull itself at the end. So after a change to `deploy/mac/pull-backups.sh`, reinstall every service, at the Mac, and allow each alert:
+
+```bash
+for s in libre weather vehicle-manager pay-and-pensions utilities presents sure freshrss; do deploy/mac/install-backup-pull.sh "$s"; done
 ```
 
 Backups land in `~/Backups/LibreCollector` (30 kept), which Time Machine also covers.
