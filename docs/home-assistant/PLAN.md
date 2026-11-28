@@ -12,7 +12,7 @@ to about 2026-12-15.
 
 ## Why, and what it should show
 
-Today each brand has its own app (Hue, Tapo, Eufy) and Alexa ties them together by voice. The trial should answer:
+Today each brand has its own app (Hue, Tapo, Eufy, and since 2026-11-28 Tado) and Alexa ties them together by voice. The trial should answer:
 
 - **One app:** do I reach for HA's app and dashboard instead of the brand apps, day to day?
 - **Automations:** are there automations worth having that Alexa routines can't do (conditions, state, time windows,
@@ -35,7 +35,7 @@ Today each brand has its own app (Hue, Tapo, Eufy) and Alexa ties them together 
 
 **If kept** (step 7): the full backups (an off-site copy by a `home-assistant-backup.timer`, its IAM user, a
 healthchecks.io check and the Mac's pull, as for FreshRSS), then the next stage as wanted (the Tapo plugs when they're
-back on the network, Eufy, the ZBT-1).
+back on the network, the Tado X, Eufy, the ZBT-1).
 
 ## Scope
 
@@ -62,8 +62,25 @@ back on the network, Eufy, the ZBT-1).
   video goes through the HomeBase over Eufy's peer-to-peer connection, not a local RTSP stream. If taken up: a
   separate Eufy account shared the devices, the `eufy-security-ws` container on HA's network with that account in a
   root-only env file, HACS, the Eufy Security integration, and a DHCP reservation for the HomeBase.
+- **Tado X** thermostat (added to the house 2026-11-28, on its Bridge X): HA's built-in Tado integration doesn't
+  support Tado X (its docs send it to Matter), and since 2026-01-01 Tado limits its cloud API to a daily quota that
+  depends on the subscription (reportedly about 100 calls a day without Auto-Assist; a community figure, not Tado's).
+  Two routes, each with a catch:
+  - **Matter** (local, no quota): share each device from the Tado app (Matter multi-admin), then add it in HA's app.
+    Users report HA can't use the **Bridge X** as its Thread border router, so HA needs its own: an Apple TV or
+    HomePod mini (reported the most reliable with Tado), or a USB Thread radio on the server running OpenThread (the
+    ZBT-1 could do it with Thread firmware, though then not Zigbee; one user reported a SkyConnect working with Tado).
+    With HA Container that also means a Matter Server container (and an OpenThread Border Router container for a USB
+    radio), host networking and IPv6: a real change to this design (see "Bridge network, not host network").
+    Gives room temperature, target and mode; schedules, presence and open-window detection stay in the Tado app.
+    Some users report devices going unavailable in HA while fine in Tado's app.
+  - **Cloud**, through the community **ha-tado-x** integration (needs HACS, as Eufy does): no server change and more
+    features, but it depends on Tado's cloud and its quota, so only worth it with Auto-Assist.
+
+  Decide after the disk-write check, if HA stays: is there Auto-Assist, and an Apple TV or HomePod? With neither,
+  leaving heating in the Tado app is a fair answer.
 - **Alexa through HA** (Nabu Casa, or my own skill and Lambda): Alexa keeps its own Hue and Tapo skills.
-- **Matter**, Bluetooth and anything that needs HA's network discovery.
+- **Matter** (except as a route for the Tado X, above), Bluetooth and anything that needs HA's network discovery.
 - **Off-site backups, heartbeat and the Mac's pull**: HA's own local backups only (see "Backups").
 
 ## Known limits to check in the trial
@@ -208,8 +225,8 @@ Done so far is marked **(done)**, with what was found.
    - **To do:** more automations as they come up.
 6. **(done) Notes:** `SERVER.md` (port 8123, folders, the service row, history) and the device addresses in the
    private notes, with the devices' names in HA, the areas and the dashboard.
-7. **After about three weeks: decide.** Keep it (then backups as above, and the next stage: Tapo buttons, Eufy, Alexa
-   or the ZBT-1) or remove it. **Early verdict: likely keep** (see "Verdict so far"); the disk-write check about
+7. **After about three weeks: decide.** Keep it (then backups as above, and the next stage: Tapo buttons, the Tado X, Eufy,
+   Alexa or the ZBT-1) or remove it. **Early verdict: likely keep** (see "Verdict so far"); the disk-write check about
    2026-12-01 decides.
 
 ## Removing it
