@@ -5,8 +5,9 @@ the home server, and for choosing the software: **Jellyfin** or **Plex**, tried 
 keeps the files and goes on sharing them over SMB until the home server's hard drives go in; the media server reads
 them from there, then from the drives.
 
-**Status:** planned 2026-11-24; deploy files written 2026-11-26 (`deploy/media-server/`, step 2). Nothing deployed.
-The RAM upgrade it waited for is done (2026-11-28, see "Before it starts").
+**Status:** planned 2026-11-24; deploy files in `deploy/media-server/` (step 2, 2026-11-26); the old file server's
+accounts and the copies' share set up (step 3, 2026-11-26); the RAM upgrade it waited for done (step 1, 2026-11-28,
+see "Before it starts"). **Next: step 4**, the server setup. Nothing deployed yet (checked 2026-11-28).
 
 ## What it has to do
 
@@ -211,12 +212,12 @@ heartbeat and Mac pull. Not the cache or metadata (rebuilt by a rescan).
 ## Steps
 
 1. **(done) RAM upgrade** (the DXP2800 GT's own step): 32 GB, 2026-11-28.
-2. **(written) PR: deploy files.** `deploy/media-server/` with the compose files (Jellyfin, Plex), `deploy-media-server.sh`
+2. **(done) PR: deploy files.** `deploy/media-server/` with the compose files (Jellyfin, Plex), `deploy-media-server.sh`
    (copy, validate, pull, start, check each answers), the photo job's script and timer, and `HOST-SETUP.md` (the
    `media` user, the read-only SMB account and mounts, the folders, the graphics group, the LAN ports);
    `docs/media-server/README.md`; the `jellyfin` and `plex` blocks in the Caddyfile; the README's list of services.
-3. **Old file server (by hand):** a reader account for the video, music and photo shares, a writer account and a
-   share for the photo copies.
+3. **(done) Old file server (by hand):** a reader account for the video, music and photo shares, a writer account and a
+   share for the photo copies. Done 2026-11-26.
 4. **Server (my commands):** the `media` user, the credentials file and mounts, the folders; check the mounts as
    `media`; `vainfo` in the Jellyfin container. Run the deploy script; redeploy Caddy.
 5. **First run:** Jellyfin's admin account and household accounts, the libraries, the transcoding settings; Plex signed
