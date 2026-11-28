@@ -102,7 +102,7 @@ healthchecks.io check and the Mac's pull, as for FreshRSS), then the next stage 
   they're high. **Baseline (2026-11-24):** the drive's total written noted (private notes) and the recorder's database
   at 600 KB; compare after a week (about 2026-12-01). The week isn't uniform: from 2026-11-28 the two Tapo plugs'
   energy sensors (power, voltage, current, energy used), which change often, add recorder writes to its last days.
-  If writes look high, exclude those sensors from the recorder first: they're the chattiest entities HA has here.
+  If writes look high, exclude those sensors from the recorder first.
 - **Hue dimmer batteries:** most of the dimmer switches reported 0-5% battery on the first day. Check one in the Hue
   app before replacing them: the readings may be stale.
 
