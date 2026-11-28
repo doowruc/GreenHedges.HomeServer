@@ -100,7 +100,9 @@ healthchecks.io check and the Mac's pull, as for FreshRSS), then the next stage 
 - **Disk writes:** HA's recorder writes every state change to SQLite (`home-assistant_v2.db`), and the NVMe is at 57%
   of its rated writes. Watch the writes during the trial (`sysstat` already collects them) and trim the recorder if
   they're high. **Baseline (2026-11-24):** the drive's total written noted (private notes) and the recorder's database
-  at 600 KB; compare after a week (about 2026-12-01).
+  at 600 KB; compare after a week (about 2026-12-01). The week isn't uniform: from 2026-11-28 the two Tapo plugs'
+  energy sensors (power, voltage, current, energy used), which change often, add recorder writes to its last days.
+  If writes look high, exclude those sensors from the recorder first: they're the chattiest entities HA has here.
 - **Hue dimmer batteries:** most of the dimmer switches reported 0-5% battery on the first day. Check one in the Hue
   app before replacing them: the readings may be stale.
 
@@ -193,7 +195,8 @@ Done so far is marked **(done)**, with what was found.
      others, with two differences: they'd been offline when Third-Party Compatibility was turned on, so it had to be
      toggled off and on in the Tapo app before HA would talk to them, and then each asked for the TP-Link account
      sign-in (entered in HA's own form). Each sits in its room's area; on the dashboard they're one **Christmas
-     lights** switch group, in a seasonal section at the top of the House view.
+     lights** switch group, in a seasonal section at the top of the House view. Each P110 also brings energy
+     sensors, which add recorder writes (see "Known limits", disk writes).
 5. **(mostly) The app** on the iPhone, a dashboard and a first few automations.
    - **The app (done):** on the iPhone, the iPad and the Mac, each signed in at `https://ha.<home domain>`. Each
      registers with HA as a device, which gives HA a notification service for it (`notify.mobile_app_<device>`).
