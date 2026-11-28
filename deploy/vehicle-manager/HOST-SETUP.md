@@ -164,6 +164,8 @@ printf '%s\n' 'https://hc-ping.com/<uuid>' > ~/.config/vehiclemanager/backup-pin
 ~/.local/bin/vehiclemanager-pull-backups
 ```
 
+Run it now, and again whenever the installer is re-run, so you can allow it in Bitdefender (see the Libre collector's HOST-SETUP, "Run a pull straight away").
+
 ## 9. Afterwards (on the Mac)
 
 Don't run the app locally against the real data again (its nightly jobs would send twice). For development, point

@@ -2,6 +2,8 @@
 # One-off setup on the Mac for one service: backup SSH key, the pull script, and a daily launchd job.
 #   deploy/mac/install-backup-pull.sh <libre|weather|vehicle-manager|pay-and-pensions|utilities|presents|sure|freshrss>
 # Safe to re-run (updates the script and job, keeps the existing key).
+# After every run, run the pull once by hand (it prints the command): Bitdefender asks to allow a changed script
+# the first time it runs, and if nobody answers at 09:00 it blocks it and the pull fails.
 # Reads, from the environment or deploy/local.env, for the service's prefix P (LIBRECOLLECTOR,
 # WEATHERCOLLECTOR, VEHICLEMANAGER, PAYANDPENSIONS, UTILITIES, PRESENTS, SURE or FRESHRSS): P_USER and P_HOST (else COLLECTORS_USER /
 # COLLECTORS_HOST), and optionally P_BACKUP_DIR and P_LAUNCHD_LABEL. It saves them in
@@ -77,6 +79,10 @@ echo
 echo "Add this line to ~/.ssh/authorized_keys for $REMOTE_USER on the host (one line):"
 echo
 echo "command=\"/usr/bin/rrsync -ro /var/lib/$NAME/backups/\",restrict $(cat "$KEY.pub")"
+echo
+echo "Then run a pull now, so Bitdefender asks to allow the new script while you are here (not at 09:00, when nobody answers):"
+echo
+echo "$BIN"
 
 exit
 }

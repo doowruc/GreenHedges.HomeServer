@@ -178,6 +178,8 @@ printf '%s\n' 'https://hc-ping.com/<uuid>' > ~/.config/weathercollector/backup-p
 ~/.local/bin/weathercollector-pull-backups
 ```
 
+Run it now, and again whenever the installer is re-run, so you can allow it in Bitdefender (see the Libre collector's HOST-SETUP, "Run a pull straight away").
+
 ## 12. Summaries for Grafana (on the Mac, then the server)
 
 Needs SQL Server ([deploy/sqlserver/HOST-SETUP.md](../sqlserver/HOST-SETUP.md)). **On the Mac**, create the `Weather`
