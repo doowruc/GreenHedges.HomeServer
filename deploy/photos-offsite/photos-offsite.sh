@@ -81,11 +81,15 @@ ping_heartbeat() {
   curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "$2" "$HEARTBEAT_PING_URL$1" || echo "Heartbeat ping failed" >&2
 }
 
+# The start of one of rclone's log lines at a level: under systemd rclone leaves out the date and time (the journal has
+# them), in a terminal it starts with them. Anchored, so a photo named "...TERROR..." isn't an error.
+LOG_PREFIX='^([0-9/]+ [0-9:]+ )?'
+
 # The photos rclone added, updated and deleted, from its log (one path a line, sorted), and their counts.
 list_changes() {
   local what
   for what in added:'Copied \(new\)' updated:'Copied \(replaced existing\)' deleted:'Deleted'; do
-    sed -n -E "s/^[0-9\/]+ [0-9:]+ INFO +: (.*): ${what#*:}\$/\1/p" "$WORK/sync.log" | LC_ALL=C sort >"$WORK/${what%%:*}"
+    sed -n -E "s#${LOG_PREFIX}INFO +: (.*): ${what#*:}\$#\2#p" "$WORK/sync.log" | LC_ALL=C sort >"$WORK/${what%%:*}"
   done
   ADDED=$(($(wc -l <"$WORK/added"))); UPDATED=$(($(wc -l <"$WORK/updated"))); DELETED=$(($(wc -l <"$WORK/deleted")))
 }
@@ -254,7 +258,7 @@ fi
 [ -z "$WARNING" ] || SUMMARY="$SUMMARY. $WARNING"
 
 if [ "$RC" != 0 ]; then
-  ERRORS="$(grep -E 'ERROR|CRITICAL|Failed' "$WORK/sync.log" | tail -5 | sed -E "s/^.*(ERROR|CRITICAL) *: *//" || true)"
+  ERRORS="$(grep -E "${LOG_PREFIX}(ERROR|CRITICAL) +:" "$WORK/sync.log" | tail -5 | sed -E "s#${LOG_PREFIX}(ERROR|CRITICAL) +: *##" || true)"
   fail "rclone exited $RC (see journalctl -u photos-offsite). $SUMMARY. Last errors: $ERRORS"
 fi
 echo "$SUMMARY"
