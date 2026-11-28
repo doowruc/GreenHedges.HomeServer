@@ -5,7 +5,8 @@ whether one app and dashboard for the house's smart devices, with automations ac
 to look after. Nothing in the house changes during the trial: the devices stay on their own hubs and Alexa keeps
 working as it does now. If it isn't worth it, removing it is one container and three folders.
 
-**Status:** deployed and set up 2026-11-24, with Hue, the Tapo hub and the Tapo and Kasa Wi-Fi devices, areas, a
+**Status:** deployed and set up 2026-11-24, with Hue, the Tapo hub and the Tapo and Kasa Wi-Fi devices (the Tapo plugs
+2026-11-28), areas, a
 dashboard, the app and a low battery alert, with a cross-brand automation tested and then removed (steps 1-4 and 6 done, step 5 mostly: see "Steps"). **Early verdict
 (2026-11-24): likely keep**, subject to the disk-write check about 2026-12-01 (see "Verdict so far"); the trial runs
 to about 2026-12-15.
@@ -34,8 +35,7 @@ Today each brand has its own app (Hue, Tapo, Eufy, and since 2026-11-28 Tado) an
   recorder first.
 
 **If kept** (step 7): the full backups (an off-site copy by a `home-assistant-backup.timer`, its IAM user, a
-healthchecks.io check and the Mac's pull, as for FreshRSS), then the next stage as wanted (the Tapo plugs when they're
-back on the network, the Tado X, Eufy, the ZBT-1).
+healthchecks.io check and the Mac's pull, as for FreshRSS), then the next stage as wanted (the Tado X, Eufy, the ZBT-1).
 
 ## Scope
 
@@ -188,8 +188,12 @@ Done so far is marked **(done)**, with what was found.
    - **Tapo:** the hub after turning on Third-Party Compatibility (see "Known limits"), then every Wi-Fi bulb and switch
      (and a Kasa bulb) by address; after the hub, no further sign-in was asked for. Each needed a **DHCP reservation**
      on the router first, at the address it already had. Areas assigned by hand, as the Tapo devices brought none.
-   - **Tapo plugs:** not yet; they run seasonal lights and join the network when those go up. Then: reserve their
-     addresses and add them the same way.
+   - **Tapo plugs (done 2026-11-28):** two P110s that run the Christmas lights, so they're on the network only in
+     season (out of season HA shows them unavailable, which is harmless). Reserved and added by address like the
+     others, with two differences: they'd been offline when Third-Party Compatibility was turned on, so it had to be
+     toggled off and on in the Tapo app before HA would talk to them, and then each asked for the TP-Link account
+     sign-in (entered in HA's own form). Each sits in its room's area; on the dashboard they're one **Christmas
+     lights** switch group, in a seasonal section at the top of the House view.
 5. **(mostly) The app** on the iPhone, a dashboard and a first few automations.
    - **The app (done):** on the iPhone, the iPad and the Mac, each signed in at `https://ha.<home domain>`. Each
      registers with HA as a device, which gives HA a notification service for it (`notify.mobile_app_<device>`).
