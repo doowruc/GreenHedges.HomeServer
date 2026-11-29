@@ -30,7 +30,16 @@ public static class StatementReader
             var lines = text.Lines(parser.CutOff);
             if (!parser.Recognises(lines)) continue;
 
-            var reading = parser.Parse(lines);
+            StatementReading reading;
+            try
+            {
+                reading = parser.Parse(lines);
+            }
+            catch (Exception e) when (e is FormatException or OverflowException)
+            {
+                // Something shaped like a date or a number that isn't one ("31 Feb 30"): refused, not a failure.
+                return new StatementReading(null, [$"Part of it couldn't be read: {e.Message}"], []);
+            }
             if (reading.Statement is null) return reading;
             var (problems, warnings) = StatementChecks.Check(reading.Statement);
             return new StatementReading(reading.Statement, [.. reading.Problems, .. problems], [.. reading.Warnings, .. warnings]);

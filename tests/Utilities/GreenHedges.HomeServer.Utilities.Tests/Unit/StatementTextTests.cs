@@ -89,6 +89,18 @@ public class StatementTextTests
     }
 
     [Fact]
+    public void A_statement_with_a_date_that_cant_be_is_refused_not_a_failure()
+    {
+        var lines = TestStatement.Statement2024();
+        lines[lines.IndexOf("10 Mar 30 Peak Save Sunday Credit £0.40 CR")] = "31 Feb 30 Peak Save Sunday Credit £0.40 CR";
+
+        var reading = StatementReader.Read(TestStatement.Pdf(lines));
+
+        Assert.Null(reading.Statement);
+        Assert.StartsWith("Part of it couldn't be read", Assert.Single(reading.Problems));
+    }
+
+    [Fact]
     public void A_statement_that_doesnt_add_up_cant_be_imported()
     {
         var lines = TestStatement.Statement2024();
