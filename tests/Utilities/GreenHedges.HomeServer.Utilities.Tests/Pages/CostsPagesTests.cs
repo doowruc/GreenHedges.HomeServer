@@ -45,9 +45,18 @@ public class CostsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
         // billed, 26 calculated (no standing charge rate for 5 March: the statement's starts on the 6th), so it compares 26.
         Assert.Equal(
         [
-            "Apr 2030 part 30 £8.03 £8.03 £0.00",
-            "Mar 2030 part 260 £71.77 −£0.68 £69.62 £0.00"
+            "Apr 2030 part 30 £8.03 £8.03 £0.00 £18.74",
+            "Mar 2030 part 260 £71.77 −£0.68 £69.62 £0.00 £18.43"
         ], MonthRows(page));
+        // Per week: billed less credits over the billed days, × 7 (April's £8.03 over 3 days; March's £71.09 over 27).
+
+        // And the months as a chart, oldest first: billed less credits, and calculated.
+        var json = WebUtility.HtmlDecode(Regex.Match(page.Html, "data-cost-chart=\"([^\"]*)\"").Groups[1].Value);
+        using var chart = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Equal([("Mar 30", 71.09m, 69.62m, true), ("Apr 30", 8.03m, 8.03m, true)],
+            chart.RootElement.GetProperty("months").EnumerateArray().Select(m =>
+                (m.GetProperty("label").GetString(), m.GetProperty("billed").GetDecimal(), m.GetProperty("calculated").GetDecimal(), m.GetProperty("part").GetBoolean())));
+        Assert.Matches("<script src=\"https://cdn.jsdelivr.net/npm/chart.js@", page.Html);
     }
 
     [DatabaseFact]
@@ -92,7 +101,7 @@ public class CostsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
         Assert.Contains("<th class=\"text-end\">m³</th>", page.Text);   // decoded: the ³ is an HTML entity
         // Only April has standing charges (the statement's are for 1 April on), so only April is calculated and compared.
         var april = MonthRows(page).Single(r => r.StartsWith("Apr 2031"));
-        Assert.Matches(@"^Apr 2031 10 £\d+\.\d\d £\d+\.\d\d (−?£0\.0[0-2])$", april);
+        Assert.Matches(@"^Apr 2031 10 £\d+\.\d\d £\d+\.\d\d (−?£0\.0[0-2]) £\d+\.\d\d$", april);
     }
 
     [DatabaseFact]

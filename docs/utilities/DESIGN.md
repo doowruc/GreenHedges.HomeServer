@@ -79,9 +79,6 @@ after; a lower reading means a new meter, added first.
 ## Pages
 
 - **Dashboard:** each utility's latest reading and units a day.
-- **Gas** also has each month over the years: the years across, a line per calendar month, units a day, to see how
-  each month is trending, as its use follows the seasons. A month runs from the reading closest to its 1st to the reading closest to the next month's 1st (each
-  within 10 days), so a month with no reading near one of its ends has no figure.
 - **Electricity, Gas, Water:** the chart (Chart.js, a true date axis) with its trendline; the add-reading form (date
   defaults to today); the table of readings with units, days and units a day; edit and delete.
 - **New meter:** for a replacement: the date, start reading and serial number. A meter can be edited while every
@@ -277,8 +274,11 @@ statement is missing (its estimates were cancelled by a later one, so billed sho
   charges and VAT over time (and gas's calorific values), with the statements each came from; gaps and conflicts;
   **Read statements again**; and (step 8b) entering a rate or a tariff by hand, with each entered rate's use and
   differences, and pages to edit or delete one.
-- **Electricity, Gas** (step 9): a Costs section: the cost since the last statement, and by month kWh, billed,
-  credits, calculated and the difference, a month only partly covered marked, a difference of £1 or more highlighted.
+- **Electricity, Gas, Water** (steps 9 and 11): a Costs section: the cost since the last statement; a chart of the cost
+  each month (billed less credits as bars, calculated as a line); and by month kWh (water: m³), billed, credits,
+  calculated, the difference, and the cost a week (billed less credits over the days billed, or calculated where
+  nothing's billed yet), a month only partly covered marked, a difference of £1 or more highlighted. (Gas's chart of
+  each month over the years was dropped for it.)
 - **Dashboard** (step 9): electricity's and gas's cost since the last statement.
 
 ## Water bills

@@ -23,6 +23,20 @@ public sealed record MonthCost(int Year, int Month, int DaysInMonth, int BilledD
 
     /// <summary>Whether billed and calculated both cover every day of it.</summary>
     public bool Whole => LikeDays == DaysInMonth;
+
+    /// <summary>What was billed, less the credits; null with nothing billed.</summary>
+    public decimal? BilledLessCredits => Billed is { } b ? b + (Credits ?? 0) : null;
+
+    /// <summary>
+    /// The month's cost a week, on average over the days it's for: billed (less credits) over its billed days; where
+    /// nothing's billed yet, calculated over its calculated days (<see cref="PerWeekCalculated"/>).
+    /// </summary>
+    public decimal? PerWeek => BilledDays > 0 && BilledLessCredits is { } billed ? billed / BilledDays * 7
+        : CalculatedDays > 0 && Calculated is { } calculated ? calculated / CalculatedDays * 7
+        : null;
+
+    /// <summary>Whether <see cref="PerWeek"/> is the calculated cost's, as nothing's billed.</summary>
+    public bool PerWeekCalculated => BilledDays == 0 && CalculatedDays > 0;
 }
 
 /// <summary>The cost since the last statement: the readings × the rates, from the day after its last day of energy.</summary>

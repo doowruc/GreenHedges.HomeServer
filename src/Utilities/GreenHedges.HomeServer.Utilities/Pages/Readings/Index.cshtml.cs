@@ -21,11 +21,6 @@ public class IndexModel(AppDbContext db, UtilityReadings readings, CostsLoader c
     /// <summary>The chart's data (<see cref="UtilityChart"/>); null with too few readings to draw one.</summary>
     public string? ChartJson => UtilityChart.For(History);
 
-    /// <summary>
-    /// The chart of each month over the years' data (<see cref="UtilityChart.ByMonth"/>), for gas, whose use follows the
-    /// seasons; null for the others, or with fewer than two years to compare.
-    /// </summary>
-    public string? ByMonthChartJson => Type == UtilityType.Gas ? UtilityChart.ByMonth(History) : null;
 
     public async Task<IActionResult> OnGetAsync()
     {

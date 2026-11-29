@@ -7,11 +7,7 @@ A web app for my home's electricity, gas and water meter readings, and the bills
 date and what the meter shows) and the table of readings, latest first, with what the spreadsheet worked out: units
 used since the reading before, the days between them, and units a day (litres a day for water). Readings can be
 edited and deleted. Above the form, a **chart** of units a day at each reading's date, with a trendline (a polynomial
-of order 4, as the spreadsheet's chart had, fitted against the date); it appears once there are two daily figures. **Gas** has a second chart, each month
-over the years: the years across and a line per month, m³ a day, to see how each month's use is changing (how January
-is trending, say). Click a month in the legend to hide or show it. A month is worked out from the reading closest to
-its 1st to the reading closest to the next month's 1st, so it needs a reading within 10 days of each; a month's line
-skips the years without. The **dashboard** shows each utility's latest reading and daily figure. **Importing** the spreadsheet
+of order 4, as the spreadsheet's chart had, fitted against the date); it appears once there are two daily figures. The **dashboard** shows each utility's latest reading and daily figure. **Importing** the spreadsheet
 the readings were kept in (below). **Bills:** the energy supplier's statements, imported from their PDFs (below), each
 with its lines, the **tariffs** and rates over time worked out from them, and the **costs**: what was billed against
 what the readings come to at those rates, by month. And, as the other web apps, nightly **backups** with encrypted off-site copies and
@@ -122,7 +118,11 @@ VAT (water has none; its units are m³):
   **credits** apart; **calculated**, your readings at the rates; and the **difference** between billed and
   calculated over the days both cover. A month only partly covered (the first, the current one, or one whose
   statement hasn't been imported) is marked *part*: hover over it for how many days each covers. A difference of £1
-  or more is highlighted: usually a missing statement, or estimates being revised.
+  or more is highlighted: usually a missing statement, or estimates being revised. **Per week** is the month's cost a
+  week: billed (less credits) over the days billed, or, where nothing's billed yet, calculated over the days the
+  readings cover (in italics).
+- **A chart of the cost each month,** oldest first: billed (less credits) as bars and calculated as a line, once there
+  are two months. Hover over a month for its figures; one only partly covered says so.
 
 ## Running it locally
 
