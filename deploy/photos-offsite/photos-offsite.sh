@@ -39,6 +39,10 @@ SOURCES="${PHOTOS_OFFSITE_SOURCES:-}"
 # The crypt remote in rclone.conf (it wraps the S3 one).
 REMOTE="${PHOTOS_OFFSITE_REMOTE:-photos-offsite}"
 CHECK_MOUNTS="${PHOTOS_OFFSITE_CHECK_MOUNTS:-1}"
+# A share can be out of reach for a moment (the old file server busy on the hour, its session being made again), so a
+# source that isn't there is looked at again every SOURCE_WAIT seconds, SOURCE_TRIES times in all, before the run fails.
+SOURCE_TRIES="${PHOTOS_OFFSITE_SOURCE_TRIES:-10}"
+SOURCE_WAIT="${PHOTOS_OFFSITE_SOURCE_WAIT:-30}"
 # /run/photos-offsite, the service's runtime folder, kept between runs so a run by hand uses the same lock.
 RUN_DIR="${PHOTOS_OFFSITE_RUN_DIR:-/run/photos-offsite}"
 # Working hours (both of us work from home): at most 20 MiB/s (about 170 Mbit/s of the gigabit line) Monday to Friday
@@ -158,13 +162,19 @@ command -v jq >/dev/null || fail "jq isn't installed"
 [ -n "$SOURCES" ] || fail "PHOTOS_OFFSITE_SOURCES is empty (name=folder pairs)"
 
 # Each source must really be there: listing a folder triggers its automount; then it must be a mount of its own, not the
-# empty folder underneath (an empty source would look like "every photo deleted"), and must hold something.
-mounted() {
-  ls "$1" >/dev/null 2>&1 || return 1
-  [ "$CHECK_MOUNTS" = 1 ] || return 0
-  # Something real mounted on that very folder (not a parent): with an automount, findmnt lists two mounts there,
-  # the autofs placeholder and, once a look has triggered it, the share on top.
-  findmnt -n -o FSTYPE --mountpoint "$1" | grep -qvx autofs
+# empty folder underneath (an empty source would look like "every photo deleted"), and must hold something. If not,
+# WHY says what's wrong.
+source_ready() {
+  local err
+  if ! err="$(ls -A "$1" 2>&1 >/dev/null)"; then
+    WHY="can't be listed (${err##*: })"; return 1
+  fi
+  if [ "$CHECK_MOUNTS" = 1 ]; then
+    # Something real mounted on that very folder (not a parent): with an automount, findmnt lists two mounts there,
+    # the autofs placeholder and, once a look has triggered it, the share on top.
+    findmnt -n -o FSTYPE --mountpoint "$1" | grep -qvx autofs || { WHY="isn't mounted"; return 1; }
+  fi
+  [ -n "$(ls -A "$1")" ] || { WHY="is empty"; return 1; }
 }
 UPSTREAMS=""
 NAMES=()
@@ -173,8 +183,13 @@ for pair in $SOURCES; do
   case "$name" in ''|*[!a-z0-9-]*) fail "source name '$name' must be lower-case letters, digits and hyphens" ;; esac
   case "$dir" in /*) ;; *) fail "source '$name' must be an absolute folder" ;; esac
   case "$dir" in *[[:space:]]*) fail "source folder '$dir' mustn't contain spaces" ;; esac
-  mounted "$dir" || fail "$dir isn't mounted (source '$name')"
-  [ -n "$(ls -A "$dir")" ] || fail "$dir is empty (source '$name')"
+  try=1
+  until source_ready "$dir"; do
+    [ "$try" -lt "$SOURCE_TRIES" ] || fail "$dir $WHY (source '$name'; tried $try times, ${SOURCE_WAIT}s apart)"
+    echo "$dir $WHY (source '$name'); looking again in ${SOURCE_WAIT}s" >&2
+    sleep "$SOURCE_WAIT"; try=$((try + 1))
+  done
+  [ "$try" = 1 ] || echo "$dir is there now (source '$name', try $try)" >&2
   UPSTREAMS="$UPSTREAMS $name=$dir"
   NAMES+=("$name")
 done
