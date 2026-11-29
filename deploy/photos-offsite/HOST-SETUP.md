@@ -173,6 +173,9 @@ keeps running alongside until the restore test (§9) has passed and about four w
   deleting there. Check the sources are really mounted (`findmnt -t cifs`) and `filters.txt`. If the photos really
   were deleted, run it once with the limit raised:
   `sudo systemd-run --quiet --wait --pipe --collect -p User=photos-offsite -p EnvironmentFile=/etc/photos-offsite/photos-offsite.env -E PHOTOS_OFFSITE_MAX_DELETE_PERCENT=100 /opt/photos-offsite/photos-offsite.sh`.
+- **"isn't mounted", "can't be listed" or "is empty":** a share was out of reach for the run's first five minutes (it
+  looks again every 30 seconds). The reason in brackets is `ls`'s. Check the old file server is up and
+  `findmnt -t cifs`; the run can simply be started again (§7).
 - **`Forbidden` (403) on every upload:** the stack is older than the sync user's `s3:GetObjectVersion`. The photos do
   arrive; it's rclone's check of each upload (a HEAD of the new version) that's refused. Update the stack and run it
   again: it skips what's already there.
