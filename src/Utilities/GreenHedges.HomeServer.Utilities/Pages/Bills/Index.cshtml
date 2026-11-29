@@ -1,0 +1,51 @@
+@page "/Bills"
+@model GreenHedges.HomeServer.Utilities.Pages.Bills.IndexModel
+@{ ViewData["Title"] = "Bills"; }
+
+<div class="d-flex align-items-center mb-3">
+    <h1 class="h3 mb-0 me-auto">Bills</h1>
+    <a asp-page="Import" class="btn btn-primary"><i class="bi bi-upload me-1"></i>Import statements</a>
+</div>
+
+@if (Model.Statements.Count == 0)
+{
+    <div class="card shadow-sm"><div class="card-body text-body-secondary">
+        No statements yet. <a asp-page="Import">Import</a> your supplier's PDF statements to start.
+    </div></div>
+}
+else
+{
+    <div class="card shadow-sm"><div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" data-statements>
+            <thead class="table-head">
+                <tr>
+                    <th>Statement</th>
+                    <th>Covering</th>
+                    <th class="text-end">Gas</th>
+                    <th class="text-end">Electricity</th>
+                    <th class="text-end">VAT</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-end">Paid</th>
+                </tr>
+            </thead>
+            <tbody class="amount">
+            @foreach (var s in Model.Statements)
+            {
+                <tr>
+                    <td class="text-nowrap"><a asp-page="Details" asp-route-id="@s.Id">@BillsFormat.Date(s.StatementDate)</a></td>
+                    <td class="text-nowrap">@BillsFormat.Dates(s.CoveringFrom, s.CoveringTo)</td>
+                    <td class="text-end">@BillsFormat.Money(s.Gas)</td>
+                    <td class="text-end">@BillsFormat.Money(s.Electricity)</td>
+                    <td class="text-end">@BillsFormat.Money(s.Vat)</td>
+                    <td class="text-end fw-semibold">@BillsFormat.Money(s.Total)</td>
+                    <td class="text-end">@(s.Payments == 0 ? "" : BillsFormat.Money(s.Payments))</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div></div>
+    <p class="small text-body-secondary mt-2">
+        Statements are a ledger: when a later one revises an earlier one's estimates, it takes off what was charged
+        before and charges it again, so both stay here and add up.
+    </p>
+}

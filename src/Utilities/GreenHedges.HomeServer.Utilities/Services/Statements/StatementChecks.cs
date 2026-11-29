@@ -18,7 +18,7 @@ public static class StatementChecks
 
     private static readonly CultureInfo EnGb = CultureInfo.GetCultureInfo("en-GB");
 
-    public static (List<string> Problems, List<string> Warnings) Check(Statement statement)
+    public static (List<string> Problems, List<string> Warnings) Check(StatementContents statement)
     {
         var problems = new List<string>();
         var warnings = new List<string>();

@@ -1,0 +1,64 @@
+@page "/Bills/{id:int}"
+@model GreenHedges.HomeServer.Utilities.Pages.Bills.DetailsModel
+@{
+    var statement = Model.Statement;
+    ViewData["Title"] = $"Statement of {BillsFormat.Date(statement.StatementDate)}";
+    var sections = Model.Lines.GroupBy(l => l.Utility).OrderBy(g => g.Key is null).ThenBy(g => g.Key.ToString()).ToList();
+    var energy = Model.Lines.Where(l => l.Utility is not null).Sum(l => l.Amount);
+}
+
+<div class="d-flex align-items-center mb-1">
+    <h1 class="h3 mb-0 me-auto">Statement of @BillsFormat.Date(statement.StatementDate)</h1>
+    <a asp-page-handler="Pdf" asp-route-id="@statement.Id" class="btn btn-outline-secondary me-2"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+    <a asp-page="Delete" asp-route-id="@statement.Id" class="btn btn-outline-danger">Delete</a>
+</div>
+<p class="text-body-secondary">@statement.Supplier.Name(), covering @BillsFormat.Dates(statement.CoveringFrom, statement.CoveringTo). From @statement.FileName.</p>
+
+@foreach (var section in sections)
+{
+    var utility = section.Key;
+    <div class="card shadow-sm mb-3" data-section="@(utility?.ToString() ?? "Payments")"><div class="card-body">
+        <h2 class="h5">
+            @if (utility is { } u) { <i class="bi @u.Icon() me-2"></i>@u } else { <i class="bi bi-wallet2 me-2"></i><text>Payments</text> }
+        </h2>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-head">
+                    <tr><th>Dates</th><th>Line</th><th class="text-end">Amount</th></tr>
+                </thead>
+                <tbody class="amount">
+                @foreach (var line in section)
+                {
+                    var workings = BillsFormat.Workings(line).ToList();
+                    var reads = BillsFormat.Reads(line);
+                    <tr class="@(line.Kind == ChargeKind.Other ? "table-warning" : null)">
+                        <td class="text-nowrap">@BillsFormat.Dates(line.From, line.To)</td>
+                        <td>
+                            @line.Description
+                            @if (workings.Count > 0) { <div class="small text-body-secondary">@string.Join("; ", workings)</div> }
+                            @if (reads is not null) { <div class="small text-body-secondary">Reads: @reads</div> }
+                        </td>
+                        <td class="text-end">@BillsFormat.Money(line.Amount)</td>
+                    </tr>
+                }
+                </tbody>
+                @if (utility is not null)
+                {
+                    <tfoot>
+                        <tr class="fw-semibold"><td colspan="2">Total excluding VAT</td><td class="text-end amount">@BillsFormat.Money(section.Sum(l => l.Amount))</td></tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+    </div></div>
+}
+
+<div class="card shadow-sm"><div class="card-body">
+    <dl class="row mb-0 amount">
+        <dt class="col-sm-3">Energy, excluding VAT</dt><dd class="col-sm-9">@BillsFormat.Money(energy)</dd>
+        <dt class="col-sm-3">VAT</dt><dd class="col-sm-9">@BillsFormat.Money(statement.Vat)</dd>
+        <dt class="col-sm-3">Total</dt><dd class="col-sm-9 fw-semibold mb-0" data-total>@BillsFormat.Money(energy + statement.Vat)</dd>
+    </dl>
+</div></div>
+
+<a asp-page="Index" class="btn btn-outline-secondary mt-3">All statements</a>

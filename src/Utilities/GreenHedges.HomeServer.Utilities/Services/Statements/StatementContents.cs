@@ -102,7 +102,7 @@ public sealed record VatChange(UtilityType Utility, DateOnly On, decimal Rate);
 
 /// <summary>A statement as read: everything with an amount, the header's tariffs, VAT and each utility's total.</summary>
 /// <param name="FuelTotals">Each utility's total excluding VAT, as printed: the check its lines must add up to.</param>
-public sealed record Statement(
+public sealed record StatementContents(
     Supplier Supplier,
     DateOnly StatementDate,
     DateOnly CoveringFrom,
@@ -117,7 +117,7 @@ public sealed record Statement(
 /// <param name="Statement">Null when it couldn't be read at all.</param>
 /// <param name="Problems">Why it can't be imported: it couldn't be read, or its lines don't add up. Empty if it can.</param>
 /// <param name="Warnings">What looks odd but doesn't stop it: shown in the preview.</param>
-public sealed record StatementReading(Statement? Statement, IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings)
+public sealed record StatementReading(StatementContents? Statement, IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings)
 {
     public bool CanImport => Statement is not null && Problems.Count == 0;
 }
