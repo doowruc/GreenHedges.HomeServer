@@ -53,6 +53,8 @@ public static class TestDatabase
         await db.Meters.IgnoreQueryFilters().Where(m => m.UserId == userId).ExecuteDeleteAsync();
         // A statement's lines go with it.
         await db.Statements.IgnoreQueryFilters().Where(s => s.Account!.UserId == userId).ExecuteDeleteAsync();
+        await db.EnteredRates.IgnoreQueryFilters().Where(r => r.Account!.UserId == userId).ExecuteDeleteAsync();
+        await db.EnteredTariffs.IgnoreQueryFilters().Where(t => t.Account!.UserId == userId).ExecuteDeleteAsync();
         await db.Accounts.IgnoreQueryFilters().Where(a => a.UserId == userId).ExecuteDeleteAsync();
         await db.StatementUploads.IgnoreQueryFilters().Where(u => u.UserId == userId).ExecuteDeleteAsync();
     }

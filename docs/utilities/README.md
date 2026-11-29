@@ -3,7 +3,7 @@
 A web app for my home's electricity, gas and water meter readings, and the bills. Part of
 [GreenHedges.HomeServer](../../README.md); the plan, data model and build order are in [DESIGN.md](DESIGN.md).
 
-**So far** (build step 8a): a page each for **Electricity**, **Gas** and **Water**, with a form to add a reading (the
+**So far** (build step 8b): a page each for **Electricity**, **Gas** and **Water**, with a form to add a reading (the
 date and what the meter shows) and the table of readings, latest first, with what the spreadsheet worked out: units
 used since the reading before, the days between them, and units a day (litres a day for water). Readings can be
 edited and deleted. Above the form, a **chart** of units a day at each reading's date, with a trendline (a polynomial
@@ -79,14 +79,25 @@ wasn't imported.
 - the **unit rates**, **standing charges** and **VAT** over time, each from and to a date (hover over a row for the
   statements it comes from), and gas's **calorific values** (what each period's kWh were worked out with: statements
   print them rounded);
-- **gaps:** days with no unit rate or standing charge between the first and last, usually a statement that hasn't been
-  imported;
+- **gaps:** days with no unit rate or standing charge: between statements, usually one that hasn't been imported; after
+  the last statement up to today, a rate to enter (below);
 - **conflicts:** a later statement giving a different rate for the same days (the later one is used).
 
-Nothing here is stored: it's all worked out from the statements, so deleting or importing one changes it. Statements
-imported before the tariffs and VAT were kept show a warning: **Read statements again** reads their PDFs again for
-those, leaving their lines as they are. Entering rates by hand, for a new tariff before its first statement, comes
-next.
+Nothing from the statements is stored: it's all worked out from them, so deleting or importing one changes it.
+Statements imported before the tariffs and VAT were kept show a warning: **Read statements again** reads their PDFs
+again for those, leaving their lines as they are.
+
+### Entering rates by hand
+
+For a new tariff, before its first statement arrives: **Enter a rate or tariff by hand** on a utility's card (it's
+open while there are days since the last statement with no rate). A **rate** is a unit rate (p per kWh), standing
+charge (p per day) or VAT rate (%), from a date; it applies until the next one of its kind you enter. A **tariff** is
+its name, start, and if you know them, its end and exit fee.
+
+Statements always win: an entered rate is only used on days no statement covers, and the list of entered rates says
+on how many days each is used, and where a statement says something different. So when the new tariff's first
+statement is imported, it takes over. Edit or delete an entered rate or tariff with its pencil. You need to have
+imported a statement first (rates belong to its account).
 
 ## Running it locally
 

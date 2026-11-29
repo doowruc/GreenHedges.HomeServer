@@ -187,3 +187,58 @@ public class StatementUpload : AuditedEntity, IUserOwned
 
     public byte[] Pdf { get; set; } = [];
 }
+
+/// <summary>What a rate is for.</summary>
+public enum RateKind
+{
+    /// <summary>Pence per kWh.</summary>
+    UnitRate,
+
+    /// <summary>Pence per day.</summary>
+    StandingCharge,
+
+    /// <summary>A percentage.</summary>
+    Vat
+}
+
+/// <summary>
+/// A rate entered by hand, for days no statement covers yet (a new tariff's first month): it applies from its date
+/// until the next one of its kind. Where a statement covers a day, the statement's rate is used.
+/// </summary>
+public class EnteredRate : AuditedEntity
+{
+    public int Id { get; set; }
+
+    public int AccountId { get; set; }
+    public Account? Account { get; set; }
+
+    public UtilityType Utility { get; set; }
+
+    public RateKind Kind { get; set; }
+
+    public DateOnly From { get; set; }
+
+    /// <summary>Pence per kWh, pence per day, or a percentage, by <see cref="Kind"/>.</summary>
+    public decimal Value { get; set; }
+}
+
+/// <summary>A tariff entered by hand, as a statement's header would give it, with the start it doesn't print.</summary>
+public class EnteredTariff : AuditedEntity
+{
+    public int Id { get; set; }
+
+    public int AccountId { get; set; }
+    public Account? Account { get; set; }
+
+    public UtilityType Utility { get; set; }
+
+    [Required, StringLength(100)]
+    public string Name { get; set; } = string.Empty;
+
+    public DateOnly StartsOn { get; set; }
+
+    public DateOnly? EndsOn { get; set; }
+
+    /// <summary>Pounds.</summary>
+    public decimal? ExitFee { get; set; }
+}

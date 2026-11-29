@@ -179,10 +179,12 @@ code (PdfPig writes them too). **No real statement, or its figures, goes in the 
 | `StatementVatRate` | Belongs to a statement (deleted with it): the VAT it charged at one rate |
 | `StatementVatChange` | Belongs to a statement (deleted with it): a fuel's VAT rate changing partway through, and the new rate |
 | `StatementUpload` | A PDF uploaded and waiting to be imported: `IUserOwned`, its file name and bytes |
+| `EnteredRate` | Belongs to an account (which can't then be deleted): a rate entered by hand, for a utility: **kind** (unit rate in p per kWh, standing charge in p per day, or VAT in %), **from** date and value (`decimal(9,3)`); one per account, utility, kind and date. It applies until the next of its kind |
+| `EnteredTariff` | Belongs to an account: a tariff entered by hand, for a utility: name, starts on, optional ends on and exit fee |
 
 The rates (unit rates, standing charges, VAT, calorific values) aren't stored: they're worked out from these when
 needed ([Tariffs](#tariffs)), as the readings' figures are. Deleting or importing a statement again needs nothing kept in step.
-Step 8b adds tables for tariffs, rates and VAT rates entered by hand.
+Rates and tariffs entered by hand (step 8b) are stored: `EnteredRate`, `EnteredTariff`.
 
 ### Import
 
@@ -226,10 +228,18 @@ Statements imported before their tariffs and VAT were kept (step 7) get them fro
 Tariffs page: it reads each stored PDF again and replaces only those, never the lines; a PDF that now reads as
 another statement, or can't be read, is left as it is.
 
-**Step 8b:** tariffs, rates and VAT rates entered by hand, for days no statement covers yet (a new tariff's first
-month). Where a statement covers a day, its rate wins, for that kind and fuel; the page shows where an entered rate
-differs from a statement's, and the days with no rate at all. Calorific values aren't entered: after the last
-statement, the latest is used.
+**Entered by hand** (step 8b): unit rates, standing charges and VAT rates, for the days no statement covers yet (a
+new tariff's first month, or a statement not imported), and tariffs (name, start, end, exit fee):
+
+- An entered rate applies **from its date until the next entered one of its kind**, on every day up to today that no
+  statement gives a value for: **where a statement covers a day, its rate is used**. The page says on how many days
+  each entered rate is used, and where a statement gives a different rate for its days.
+- **VAT** carries on past the statements (it rarely changes) unless an entered VAT rate is later than their last
+  setting.
+- **Gaps** now run up to today: days after the last statement with no rate ask for one to be entered; days between
+  statements are usually a statement not imported (and an entered rate can fill them).
+- Rates and tariffs belong to the energy account, so the first import comes first. Calorific values aren't entered:
+  after the last statement, the latest is used.
 
 ### Costs
 
@@ -253,7 +263,8 @@ Worked out, never stored, in a pure service with unit tests:
   **Import statements** from here.
 - **Tariffs** (step 8a): per utility, the tariffs and the statement periods that name them, the unit rates, standing
   charges and VAT over time (and gas's calorific values), with the statements each came from; gaps and conflicts;
-  **Read statements again**. Step 8b: add or edit a tariff or a rate by hand.
+  **Read statements again**; and (step 8b) entering a rate or a tariff by hand, with each entered rate's use and
+  differences, and pages to edit or delete one.
 - **Electricity, Gas:** a costs section: by month, billed and calculated, and the cost since the last statement.
 - **Dashboard:** each utility's cost since the last statement.
 

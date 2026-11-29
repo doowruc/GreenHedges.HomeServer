@@ -1,0 +1,40 @@
+@page "/Tariffs/Tariff/{id:int}"
+@model GreenHedges.HomeServer.Utilities.Pages.Tariffs.TariffModel
+@{
+    var name = $"{Model.Tariff.Utility.ToString().ToLowerInvariant()} tariff";
+    ViewData["Title"] = $"Edit {name}";
+}
+
+<h1 class="h3 mb-3">Edit @name</h1>
+<div class="card shadow-sm"><div class="card-body">
+    <form method="post">
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+        }
+        <input type="hidden" asp-for="Tariff.RowVersion" />
+        <div class="row g-3">
+            <div class="col-sm-6">
+                <label asp-for="Tariff.Name" class="form-label"></label>
+                <input asp-for="Tariff.Name" class="form-control" />
+            </div>
+            <div class="col-sm-3">
+                <label asp-for="Tariff.StartsOn" class="form-label"></label>
+                <input asp-for="Tariff.StartsOn" type="date" class="form-control" />
+            </div>
+            <div class="col-sm-3">
+                <label asp-for="Tariff.EndsOn" class="form-label"></label>
+                <input asp-for="Tariff.EndsOn" type="date" class="form-control" />
+            </div>
+            <div class="col-sm-3">
+                <label asp-for="Tariff.ExitFee" class="form-label">Exit fee (£)</label>
+                <input asp-for="Tariff.ExitFee" type="number" step="0.01" min="0" class="form-control" />
+            </div>
+        </div>
+        <div class="mt-4 d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a asp-page="Index" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" asp-page-handler="Delete" formnovalidate class="btn btn-outline-danger ms-auto">Delete tariff</button>
+        </div>
+    </form>
+</div></div>

@@ -52,8 +52,8 @@ bills, and never the real spreadsheet.
 GreenHedges.HomeServer.Utilities/
   Models/      EF Core entities: Meter (the user-owned root; + UtilityType, MeterUnit), Reading; Bills.cs: Account
                (the user-owned root for bills), Statement, StatementLine, StatementTariffEntry (table StatementTariffs),
-               StatementVatRate, StatementVatChange, StatementUpload
-  ViewModels/  *Input classes for the forms: ReadingInput, MeterInput
+               StatementVatRate, StatementVatChange, StatementUpload, EnteredRate (+ RateKind), EnteredTariff
+  ViewModels/  *Input classes for the forms: ReadingInput, MeterInput, RateInput and TariffInput
   Services/    ReadingCalculations (each reading's units, days and units a day, and which meter a date belongs to;
                pure, unit tested), UtilityReadings (loads a utility's meters and readings, worked out: for its page
                and the dashboard), UtilityUnits (unit symbols, icons, and how readings and daily figures are shown:
@@ -78,8 +78,9 @@ GreenHedges.HomeServer.Utilities/
                utility's pages, at /{utility}/…: /Electricity, /Gas, /Water), Readings/* (Index is the utility's
                page: the add form, the readings table and the meters; Edit, Delete; ReadingRules), Meters/* (Create
                at /{utility}/Meters/New, Edit with its Delete handler; MeterRules), Import/ (at /Import), Bills/
-               (Index at /Bills, Details at /Bills/{id} with its PDF, Delete, Import at /Bills/Import), Tariffs/ (at /Tariffs,
-               with Read statements again), Account/* (sign in/out),
+               (Index at /Bills, Details at /Bills/{id} with its PDF, Delete, Import at /Bills/Import), Tariffs/ (Index at /Tariffs,
+               with Read statements again and the add-a-rate and add-a-tariff forms; Rate at /Tariffs/Rates/{id} and
+               Tariff at /Tariffs/Tariff/{id} to edit or delete one; RateRules), Account/* (sign in/out),
                Shared/ (layout)
   wwwroot/     css/site.css, js/color-mode.js (light/dark/system, as Vehicle Manager), js/tooltips.js (every
                title="…" becomes a Bootstrap tooltip: pages just write title), js/utility-chart.js (Chart.js
@@ -149,6 +150,12 @@ GreenHedges.HomeServer.Utilities/
   read to read and standing charges both ends, from energy and standing charge lines (not cancellations); the later
   statement wins where they overlap (a different unit rate or standing charge is a conflict, a calorific value isn't);
   VAT per fuel from single-rate statements and "VAT rate changed" lines; gaps per kind. Checked against the real
-  statements: their VAT works out to the penny. Hand-entered rates come in step 8b.
+  statements: their VAT works out to the penny.
+- **Entered rates and tariffs** (`EnteredRate`, `EnteredTariff`) belong to the energy account (filtered through it; it
+  can't be deleted while it has any), so they need a statement imported first. An entered rate fills the days no
+  statement gives a value for, from its date until the next of its kind, up to today (`TimeProvider`); a statement's
+  rate always wins, and a different entered one is reported. VAT carries on past the statements unless an entered
+  rate is later than their last setting. One entered rate per account, utility, kind and date; values up to 1,000p
+  (100 for VAT), three places (`RateRules`). Electricity and gas only.
 - **Never commit the real spreadsheet or a bill,** or put their figures in tests: `TestWorkbook` builds made-up
   sheets in code, and `TestStatement` made-up statements (as lines, or as PDFs).

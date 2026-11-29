@@ -23,8 +23,16 @@ public class TariffHistoryTests
     private static StatementCharge Standing(UtilityType utility, DateOnly from, DateOnly to, decimal perDay) =>
         new(utility, ChargeKind.StandingCharge, "Standing charge", from, to, 1m, Days: to.DayNumber - from.DayNumber + 1, StandingCharge: perDay);
 
+    /// <summary>Before the statements: nothing after them to fill.</summary>
+    private static readonly DateOnly EarlyToday = new(2030, 1, 1);
+
     private static UtilityRates For(UtilityType utility, params StatementContents[] statements) =>
-        TariffHistory.Work(statements).Single(r => r.Utility == utility);
+        TariffHistory.Work(statements, EarlyToday).Single(r => r.Utility == utility);
+
+    private static UtilityRates With(UtilityType utility, DateOnly today, EnteredRateInfo[] entered, params StatementContents[] statements) =>
+        TariffHistory.Work(statements, today, entered).Single(r => r.Utility == utility);
+
+    private static EnteredRateInfo Entered(int id, RateKind kind, DateOnly from, decimal value, UtilityType utility = E) => new(id, utility, kind, from, value);
 
     private static StatementContents March(decimal unitRate = 20m, decimal standing = 50m) => Statement(D(4, 2), D(3, 1), D(4, 1),
         [Energy(E, D(3, 1), D(4, 1), unitRate), Standing(E, D(3, 2), D(4, 1), standing)]);
@@ -95,7 +103,7 @@ public class TariffHistoryTests
 
         var rates = For(E, March(), may);   // April's statement not imported
 
-        Assert.Equal([new RateGap("Unit rate", D(4, 1), D(4, 30)), new RateGap("Standing charge", D(4, 2), D(5, 1))], rates.Gaps);
+        Assert.Equal([new RateGap("Unit rate", D(4, 1), D(4, 30), false), new RateGap("Standing charge", D(4, 2), D(5, 1), false)], rates.Gaps);
         Assert.Empty(For(E, March(), April(), may).Gaps);   // energy to the day before a read, standing charges including it: no gap
     }
 
@@ -149,5 +157,83 @@ public class TariffHistoryTests
         Assert.Empty(gas.UnitRates);
         Assert.Empty(gas.Gaps);
         Assert.Null(gas.CoveredFrom);
+    }
+
+    [Fact]
+    public void Days_after_the_statements_up_to_today_with_no_rate_are_a_gap_to_enter_one_for()
+    {
+        var rates = With(E, D(4, 10), [], March());
+
+        Assert.Equal([new RateGap("Unit rate", D(4, 1), D(4, 10), true), new RateGap("Standing charge", D(4, 2), D(4, 10), true)], rates.Gaps);
+    }
+
+    [Fact]
+    public void An_entered_rate_fills_the_days_after_the_statements_and_carries_on()
+    {
+        var rates = With(E, D(4, 10), [Entered(1, RateKind.UnitRate, D(4, 1), 22m), Entered(2, RateKind.StandingCharge, D(4, 1), 55m)], March());
+
+        Assert.Equal([new RatePeriod(D(3, 1), D(3, 31), 20m, D(4, 2), D(4, 2)), new RatePeriod(D(4, 1), null, 22m, null, null, 1)], rates.UnitRates);
+        Assert.Equal([new RatePeriod(D(3, 2), D(4, 1), 50m, D(4, 2), D(4, 2)), new RatePeriod(D(4, 2), null, 55m, null, null, 2)], rates.StandingCharges);
+        Assert.Empty(rates.Gaps);
+        // Up to today: 1 to 10 April, and the standing charge's 2 to 10 April (the 1st is the statement's).
+        Assert.Equal([(1, 10), (2, 9)], rates.EnteredRates.Select(u => (u.Rate.Id, u.DaysUsed)));
+    }
+
+    [Fact]
+    public void Where_a_statement_covers_an_entered_rates_days_the_statements_rate_is_used_and_a_difference_shown()
+    {
+        var rates = With(E, D(3, 20), [Entered(1, RateKind.UnitRate, D(3, 15), 21m)], March());
+
+        Assert.Equal([20m], rates.UnitRates.Select(p => p.Value));
+        var use = rates.EnteredRates.Single();
+        Assert.Equal(0, use.DaysUsed);
+        Assert.Equal([new RateDifference(D(3, 15), D(3, 31), 21m, 20m)], use.Differences);
+    }
+
+    [Fact]
+    public void The_same_entered_rate_as_a_statements_is_no_difference()
+    {
+        var use = With(E, D(3, 20), [Entered(1, RateKind.UnitRate, D(3, 15), 20m)], March()).EnteredRates.Single();
+
+        Assert.Empty(use.Differences);
+    }
+
+    [Fact]
+    public void An_entered_rate_applies_until_the_next_of_its_kind_and_can_fill_a_missing_statements_days()
+    {
+        var may = Statement(D(6, 2), D(5, 1), D(6, 1), [Energy(E, D(5, 1), D(6, 1), 20m)]);
+
+        var rates = With(E, D(4, 1), [Entered(1, RateKind.UnitRate, D(4, 1), 21m), Entered(2, RateKind.UnitRate, D(4, 20), 23m)], March(), may);
+
+        Assert.Equal([(D(3, 1), (DateOnly?)D(3, 31), 20m, false), (D(4, 1), D(4, 19), 21m, true), (D(4, 20), D(4, 30), 23m, true), (D(5, 1), D(5, 31), 20m, false)],
+            rates.UnitRates.Select(p => (p.From, p.To, p.Value, p.Entered)));
+        Assert.DoesNotContain(rates.Gaps, g => g.What == "Unit rate");
+    }
+
+    [Fact]
+    public void Vat_carries_on_past_the_statements_unless_an_entered_rate_is_later_than_their_last_setting()
+    {
+        // The statements set 5% from 1 March.
+        Assert.Equal([new RatePeriod(D(3, 1), null, 5m, D(4, 2), D(4, 2))], With(E, D(4, 20), [], March()).Vat);
+
+        var entered = With(E, D(4, 20), [Entered(1, RateKind.Vat, D(4, 10), 0m)], March()).Vat;
+        Assert.Equal([(D(3, 1), (DateOnly?)D(4, 9), 5m, false), (D(4, 10), null, 0m, true)], entered.Select(p => (p.From, p.To, p.Value, p.Entered)));
+
+        // Entered before the statements' 5%: the statements' is newer, so it carries on.
+        var older = With(E, D(4, 20), [Entered(1, RateKind.Vat, D(2, 1), 0m)], March()).Vat;
+        Assert.Equal([(D(2, 1), (DateOnly?)D(2, 28), 0m, true), (D(3, 1), null, 5m, false)], older.Select(p => (p.From, p.To, p.Value, p.Entered)));
+    }
+
+    [Fact]
+    public void Entered_tariffs_are_each_utilitys_own_in_date_order()
+    {
+        var tariffs = TariffHistory.Work([March()], EarlyToday, [],
+        [
+            new EnteredTariffInfo(2, E, "Later", D(6, 1), null, null),
+            new EnteredTariffInfo(1, E, "Earlier", D(4, 1), D(5, 31), 50m),
+            new EnteredTariffInfo(3, G, "Gas", D(4, 1), null, null)
+        ]).Single(r => r.Utility == E).EnteredTariffs;
+
+        Assert.Equal(["Earlier", "Later"], tariffs.Select(t => t.Name));
     }
 }
