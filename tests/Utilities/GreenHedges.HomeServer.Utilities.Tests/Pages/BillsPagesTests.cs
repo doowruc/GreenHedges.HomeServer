@@ -278,8 +278,13 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
         var page = Squash((await client.GetAsync($"/Bills/{id}")).Html);
         Assert.Contains("Water: tap water", page);
         Assert.Contains("Water: waste water", page);
-        Assert.Contains("2 Nov 2030 to 1 Apr 2031 Usage charge 49.72 m³ at 229.48p Reads: 1,000 (estimated, 2 Nov 2030) £114.10", page);
-        Assert.Contains("1 Apr 2031 to 30 Sep 2031 Standing charge 183 days at 16.393p £30.00", page);
-        Assert.Contains("Charges, excluding VAT £390.31 VAT £0.00 Total £390.31", page);
+        // With the page's text in the message when it fails: xUnit cuts a long string short.
+        foreach (var expected in new[]
+        {
+            "2 Nov 2030 to 1 Apr 2031 Usage charge 49.72 m³ at 229.48p Reads: 1,000 (estimated, 2 Nov 2030) £114.10",
+            "1 Apr 2031 to 30 Sep 2031 Standing charge 183 days at 16.393p £30.00",
+            "Charges, excluding VAT £390.31 VAT £0.00 Total £390.31"
+        })
+            Assert.True(page.Contains(expected, StringComparison.Ordinal), $"Not found: \"{expected}\" in: {page[page.IndexOf("Water:", StringComparison.Ordinal)..]}");
     }
 }
