@@ -245,7 +245,7 @@ Worked out, never stored, in a pure service with unit tests:
 
 One branch and PR each:
 
-**Progress:** steps 1 (PR #104), 2 (PR #106), 3 (PR #107), 4 (PR #108) and 5 (PR #109) done, and it's deployed; 6 (PR #168) done. Next: 7.
+**Progress:** steps 1 (PR #104), 2 (PR #106), 3 (PR #107), 4 (PR #108) and 5 (PR #109) done, and it's deployed; 6 (PR #168) and 7 (PR #169) done. Next: 8.
 
 1. **Skeleton.** The project on `Common.Web` (sign-in, `/health`, backups, alerts, heartbeat and telemetry, all off
    until configured), the data model and first migration, a dashboard with each utility's latest reading, the test
