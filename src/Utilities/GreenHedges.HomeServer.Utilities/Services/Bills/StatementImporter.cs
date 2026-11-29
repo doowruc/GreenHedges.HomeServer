@@ -40,8 +40,11 @@ public sealed record UploadPlan(int UploadId, string FileName, StatementReading 
 /// </summary>
 public class StatementImporter(AppDbContext db, ILogger<StatementImporter> logger)
 {
-    /// <summary>A statement prints meter reads to one decimal place, so a reading here within this of one agrees.</summary>
-    public const decimal ReadTolerance = 0.05m;
+    /// <summary>
+    /// An energy statement prints meter reads to one decimal place, and a water statement in whole m³, so a reading here
+    /// within this of one agrees.
+    /// </summary>
+    public static decimal ReadTolerance(UtilityType utility) => utility == UtilityType.Water ? 0.5m : 0.05m;
 
     /// <summary>Replaces the user's pending uploads with these.</summary>
     public async Task UploadAsync(IEnumerable<(string FileName, byte[] Pdf)> files)
@@ -107,7 +110,7 @@ public class StatementImporter(AppDbContext db, ILogger<StatementImporter> logge
             var checks = Reads(contents)
                 .Where(r => r.Read.Kind != ReadKind.Estimated)
                 .Select(r => readings.TryGetValue((r.Utility, r.Read.Date), out var ours)
-                    ? new ReadCheck(r.Utility, r.Read, ours, Math.Abs(ours - r.Read.Value) <= ReadTolerance)
+                    ? new ReadCheck(r.Utility, r.Read, ours, Math.Abs(ours - r.Read.Value) <= ReadTolerance(r.Utility))
                     : new ReadCheck(r.Utility, r.Read, null, null))
                 .ToList();
             plans.Add(new UploadPlan(uploadId, fileName, reading, status, checks));
@@ -234,6 +237,7 @@ public class StatementImporter(AppDbContext db, ILogger<StatementImporter> logge
         CoveringFrom = contents.CoveringFrom,
         CoveringTo = contents.CoveringTo,
         Vat = contents.Vat.Sum(v => v.Amount),
+        ReturnToSewer = contents.ReturnToSewer,
         FileName = fileName,
         Pdf = pdf,
         Lines = contents.Charges.Select((c, i) => new StatementLine
@@ -245,7 +249,7 @@ public class StatementImporter(AppDbContext db, ILogger<StatementImporter> logge
             From = c.From,
             To = c.To,
             Amount = c.Amount,
-            Kwh = c.Kwh,
+            Units = c.Units,
             UnitRate = c.UnitRate,
             Days = c.Days,
             StandingCharge = c.StandingCharge,
@@ -256,7 +260,8 @@ public class StatementImporter(AppDbContext db, ILogger<StatementImporter> logge
             StartReadKind = c.StartRead?.Kind,
             EndRead = c.EndRead?.Value,
             EndReadOn = c.EndRead?.Date,
-            EndReadKind = c.EndRead?.Kind
+            EndReadKind = c.EndRead?.Kind,
+            Service = c.Service
         }).ToList()
     };
 }

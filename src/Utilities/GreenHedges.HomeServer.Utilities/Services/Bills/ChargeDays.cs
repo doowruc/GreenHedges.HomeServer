@@ -21,7 +21,7 @@ public static class ChargeDays
     {
         ChargeKind.Payment => null,
         ChargeKind.Credit => (line.From, line.From),
-        ChargeKind.Energy => ReadToRead(line.From, line.To),
+        ChargeKind.Usage => ReadToRead(line.From, line.To),
         ChargeKind.Cancellation when line.Days is null => ReadToRead(line.From, line.To),
         _ => (line.From, line.To)
     };

@@ -5,16 +5,27 @@ namespace GreenHedges.HomeServer.Utilities.Services.Statements;
 /// <summary>Who sent a statement, which picks the parser that reads it.</summary>
 public enum Supplier
 {
-    BritishGas
+    BritishGas,
+    SouthEastWater
+}
+
+/// <summary>What part of a utility a line is for: water has two, each with its own rates; energy has none.</summary>
+public enum ChargeService
+{
+    /// <summary>The water supply.</summary>
+    TapWater,
+
+    /// <summary>Waste water to the sewer ("down the drain"), charged on a share of the water used.</summary>
+    WasteWater
 }
 
 /// <summary>What a statement line is.</summary>
 public enum ChargeKind
 {
-    /// <summary>Units used: kWh at a unit rate (including a revised charge after a meter read).</summary>
-    Energy,
+    /// <summary>Units used at a unit rate: kWh of energy or m³ of water (including a revised charge after a meter read).</summary>
+    Usage,
 
-    /// <summary>Days at a daily standing charge.</summary>
+    /// <summary>Days at a daily standing charge (water's: a lump for six months, its daily share worked out).</summary>
     StandingCharge,
 
     /// <summary>Taking off what an earlier statement charged, as it's been charged again (a credit).</summary>
@@ -37,6 +48,7 @@ public enum ChargeKind
 public enum ReadKind
 {
     Actual,
+    /// <summary>The supplier's estimate (water's "calculated" reads too).</summary>
     Estimated,
     /// <summary>The first read when the account or tariff started.</summary>
     Initial
@@ -48,16 +60,17 @@ public sealed record MeterRead(decimal Value, DateOnly Date, ReadKind Kind);
 /// <param name="Utility">The section it's in; null for a payment.</param>
 /// <param name="Description">The line's own words, without its dates and amount, as printed.</param>
 /// <param name="From">The first date it covers.</param>
-/// <param name="To">The last: for energy, the date of the read it runs to (so not itself used); for a standing charge, the last day charged; the same as <paramref name="From"/> for a line with one date.</param>
+/// <param name="To">The last: for usage, the date of the read it runs to (so not itself used); for a standing charge, the last day charged; the same as <paramref name="From"/> for a line with one date.</param>
 /// <param name="Amount">In pounds: a charge positive, a credit (CR) negative.</param>
-/// <param name="Kwh">Energy: the kWh charged (a cancelled standing charge has none).</param>
-/// <param name="UnitRate">Energy: pence per kWh.</param>
+/// <param name="Units">Usage: the units charged, in the utility's unit (kWh, or m³ of water); a cancelled standing charge has none.</param>
+/// <param name="UnitRate">Usage: pence per unit.</param>
 /// <param name="Days">A standing charge (or a cancelled one): the days.</param>
 /// <param name="StandingCharge">Pence per day.</param>
 /// <param name="GasUnits">Gas energy: the m³ the kWh were worked out from.</param>
 /// <param name="PrintedCalorificValue">Gas energy: the calorific value as printed, rounded to one place.</param>
-/// <param name="StartRead">Energy: the read it runs from.</param>
-/// <param name="EndRead">Energy: the read it runs to.</param>
+/// <param name="StartRead">Usage: the read it runs from.</param>
+/// <param name="EndRead">Usage: the read it runs to.</param>
+/// <param name="Service">Water: tap water or waste water; null for energy.</param>
 public sealed record StatementCharge(
     UtilityType? Utility,
     ChargeKind Kind,
@@ -65,20 +78,21 @@ public sealed record StatementCharge(
     DateOnly From,
     DateOnly To,
     decimal Amount,
-    decimal? Kwh = null,
+    decimal? Units = null,
     decimal? UnitRate = null,
     int? Days = null,
     decimal? StandingCharge = null,
     decimal? GasUnits = null,
     decimal? PrintedCalorificValue = null,
     MeterRead? StartRead = null,
-    MeterRead? EndRead = null)
+    MeterRead? EndRead = null,
+    ChargeService? Service = null)
 {
     /// <summary>
     /// Gas: the calorific value the kWh were actually worked out with (the printed one is rounded), from
     /// kWh = m³ × <see cref="GasConversion.VolumeCorrection"/> × calorific value ÷ 3.6. Null without both.
     /// </summary>
-    public decimal? CalorificValue => Kwh is { } kwh && GasUnits is > 0 and var units
+    public decimal? CalorificValue => Units is { } kwh && GasUnits is > 0 and var units
         ? Math.Round(kwh * GasConversion.KwhPerMegajoule / (units * GasConversion.VolumeCorrection), 3)
         : null;
 }
@@ -102,6 +116,8 @@ public sealed record VatChange(UtilityType Utility, DateOnly On, decimal Rate);
 
 /// <summary>A statement as read: everything with an amount, the header's tariffs, VAT and each utility's total.</summary>
 /// <param name="FuelTotals">Each utility's total excluding VAT, as printed: the check its lines must add up to.</param>
+/// <param name="ServiceTotals">Water: each service's subtotal, as printed: the check its lines must add up to.</param>
+/// <param name="ReturnToSewer">Water: the percentage of the water used that waste water is charged on.</param>
 public sealed record StatementContents(
     Supplier Supplier,
     DateOnly StatementDate,
@@ -111,7 +127,9 @@ public sealed record StatementContents(
     IReadOnlyList<StatementCharge> Charges,
     IReadOnlyDictionary<UtilityType, decimal> FuelTotals,
     IReadOnlyList<StatementVat> Vat,
-    IReadOnlyList<VatChange> VatChanges);
+    IReadOnlyList<VatChange> VatChanges,
+    IReadOnlyDictionary<ChargeService, decimal>? ServiceTotals = null,
+    decimal? ReturnToSewer = null);
 
 /// <summary>What reading a PDF came to.</summary>
 /// <param name="Statement">Null when it couldn't be read at all.</param>

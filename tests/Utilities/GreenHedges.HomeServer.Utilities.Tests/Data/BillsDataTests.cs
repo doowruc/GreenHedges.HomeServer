@@ -16,7 +16,7 @@ public class BillsDataTests : DatabaseTest
         StatementDate = statementDate ?? Dated, CoveringFrom = From, CoveringTo = To, Vat = 1.23m, FileName = "s.pdf", Pdf = [1, 2, 3],
         Lines =
         [
-            new StatementLine { Position = 1, Utility = UtilityType.Gas, Kind = ChargeKind.Energy, Description = "Energy", From = From, To = To, Amount = 17.94m, Kwh = 415.2m, UnitRate = 4.321m },
+            new StatementLine { Position = 1, Utility = UtilityType.Gas, Kind = ChargeKind.Usage, Description = "Energy", From = From, To = To, Amount = 17.94m, Units = 415.2m, UnitRate = 4.321m },
             new StatementLine { Position = 2, Kind = ChargeKind.Payment, Description = "Payment", From = To, To = To, Amount = -150m }
         ]
     };
@@ -143,8 +143,8 @@ public class BillsDataTests : DatabaseTest
 
         await using var check = Db();
         var lines = await check.StatementLines.OrderBy(l => l.Position).ToListAsync();
-        Assert.Equal([(UtilityType.Gas, ChargeKind.Energy, 17.94m, 415.2m, 4.321m), (null, ChargeKind.Payment, -150m, null, null)],
-            lines.Select(l => (l.Utility, l.Kind, l.Amount, l.Kwh, l.UnitRate)));
+        Assert.Equal([(UtilityType.Gas, ChargeKind.Usage, 17.94m, 415.2m, 4.321m), (null, ChargeKind.Payment, -150m, null, null)],
+            lines.Select(l => (l.Utility, l.Kind, l.Amount, l.Units, l.UnitRate)));
         Assert.Equal(1.23m, (await check.Statements.SingleAsync()).Vat);
     }
 }

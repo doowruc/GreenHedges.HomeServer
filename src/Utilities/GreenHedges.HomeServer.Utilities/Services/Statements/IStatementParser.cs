@@ -6,10 +6,10 @@ public interface IStatementParser
     Supplier Supplier { get; }
 
     /// <summary>
-    /// Where across the page (PDF points) the supplier's sidebar starts: words starting there or further right are
-    /// dropped before the lines reach <see cref="Recognises"/> and <see cref="Parse"/>. Null keeps the whole page.
+    /// The PDF's lines as this supplier's layout needs them: without its sidebar's words, which sit on the same lines
+    /// as the charges. They're what <see cref="Recognises"/> and <see cref="Parse"/> are given.
     /// </summary>
-    double? CutOff { get; }
+    IReadOnlyList<string> Lines(StatementText text);
 
     /// <summary>Whether these lines are one of this supplier's statements.</summary>
     bool Recognises(IReadOnlyList<string> lines);

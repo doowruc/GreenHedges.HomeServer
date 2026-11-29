@@ -7,7 +7,7 @@ namespace GreenHedges.HomeServer.Utilities.Services.Statements;
 public static class StatementReader
 {
     /// <summary>One per supplier whose statements can be read.</summary>
-    public static IReadOnlyList<IStatementParser> Parsers { get; } = [new BritishGasStatementParser()];
+    public static IReadOnlyList<IStatementParser> Parsers { get; } = [new BritishGasStatementParser(), new SouthEastWaterStatementParser()];
 
     public static StatementReading Read(byte[] pdf)
     {
@@ -27,7 +27,7 @@ public static class StatementReader
     {
         foreach (var parser in Parsers)
         {
-            var lines = text.Lines(parser.CutOff);
+            var lines = parser.Lines(text);
             if (!parser.Recognises(lines)) continue;
 
             StatementReading reading;

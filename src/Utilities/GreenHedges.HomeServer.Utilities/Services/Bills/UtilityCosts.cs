@@ -15,9 +15,9 @@ namespace GreenHedges.HomeServer.Utilities.Services.Bills;
 /// <param name="Credits">The statements' credits on those days (negative); null with none billed.</param>
 /// <param name="Calculated">The readings × the rates for its calculated days; null with none.</param>
 /// <param name="Difference">Billed less calculated over the like days, credits apart; null with none.</param>
-/// <param name="Kwh">The kWh the readings give for its calculated days (gas: worked out from m³).</param>
+/// <param name="Units">The kWh the readings give for its calculated days (gas: worked out from m³).</param>
 public sealed record MonthCost(int Year, int Month, int DaysInMonth, int BilledDays, int CalculatedDays, int LikeDays,
-    decimal? Billed, decimal? Credits, decimal? Calculated, decimal? Difference, decimal Kwh)
+    decimal? Billed, decimal? Credits, decimal? Calculated, decimal? Difference, decimal Units)
 {
     public DateOnly First => new(Year, Month, 1);
 
@@ -29,7 +29,7 @@ public sealed record MonthCost(int Year, int Month, int DaysInMonth, int BilledD
 /// <param name="To">The last day the readings cover (the day before the latest reading).</param>
 /// <param name="Cost">Including VAT; null if a day has no rate.</param>
 /// <param name="NeedsRateFrom">The first day with no unit rate, standing charge or VAT rate: enter one.</param>
-public sealed record SinceStatement(DateOnly From, DateOnly To, decimal? Cost, decimal Kwh, DateOnly? NeedsRateFrom)
+public sealed record SinceStatement(DateOnly From, DateOnly To, decimal? Cost, decimal Units, DateOnly? NeedsRateFrom)
 {
     public int Days => To.DayNumber - From.DayNumber + 1;
 }
@@ -67,14 +67,14 @@ public static class UtilityCosts
                 var share = line.Amount / count * (1 + (vat(day) ?? 0) / 100);
                 var (charges, credits) = billed.GetValueOrDefault(day);
                 billed[day] = line.Kind == ChargeKind.Credit ? (charges, credits + share) : (charges + share, credits);
-                if (line.Kind == ChargeKind.Energy) energyDays.Add(day);
+                if (line.Kind == ChargeKind.Usage) energyDays.Add(day);
             }
         }
 
         var unitRate = Lookup(rates.UnitRates);
         var standing = Lookup(rates.StandingCharges);
         var calorific = Lookup(rates.CalorificValues, carryOn: true);
-        var calculated = new Dictionary<DateOnly, (decimal? Cost, decimal Kwh)>();
+        var calculated = new Dictionary<DateOnly, (decimal? Cost, decimal Units)>();
         foreach (var row in readings)
         {
             if (row.Units is not { } units || row.Days is not { } days || days <= 0) continue;
@@ -101,7 +101,7 @@ public static class UtilityCosts
     }
 
     private static MonthCost Month(int year, int month, Dictionary<DateOnly, (decimal Charges, decimal Credits)> billed,
-        HashSet<DateOnly> energyDays, Dictionary<DateOnly, (decimal? Cost, decimal Kwh)> calculated)
+        HashSet<DateOnly> energyDays, Dictionary<DateOnly, (decimal? Cost, decimal Units)> calculated)
     {
         var days = Enumerable.Range(1, DateTime.DaysInMonth(year, month)).Select(d => new DateOnly(year, month, d)).ToList();
         var billedDays = days.Where(energyDays.Contains).ToList();
@@ -116,12 +116,12 @@ public static class UtilityCosts
             billedDays.Count > 0 ? billedDays.Sum(d => billed.GetValueOrDefault(d).Credits) : null,
             calculatedDays.Count > 0 ? Cost(calculatedDays) : null,
             likeDays.Count > 0 ? Charges(likeDays) - Cost(likeDays) : null,
-            calculatedDays.Sum(d => calculated[d].Kwh));
+            calculatedDays.Sum(d => calculated[d].Units));
     }
 
     /// <summary>From the day after the statements' last day of energy up to the day before the latest reading.</summary>
     private static SinceStatement? Since(HashSet<DateOnly> energyDays, IReadOnlyList<ReadingRow> readings,
-        Dictionary<DateOnly, (decimal? Cost, decimal Kwh)> calculated, Func<DateOnly, decimal?> unitRate, Func<DateOnly, decimal?> standing,
+        Dictionary<DateOnly, (decimal? Cost, decimal Units)> calculated, Func<DateOnly, decimal?> unitRate, Func<DateOnly, decimal?> standing,
         Func<DateOnly, decimal?> vat)
     {
         if (energyDays.Count == 0 || readings.Count == 0) return null;
@@ -134,7 +134,7 @@ public static class UtilityCosts
         var complete = days.All(d => calculated.TryGetValue(d, out var c) && c.Cost is not null);
         return new SinceStatement(from, to,
             complete ? days.Sum(d => calculated[d].Cost!.Value) : null,
-            days.Sum(d => calculated.TryGetValue(d, out var c) ? c.Kwh : 0),
+            days.Sum(d => calculated.TryGetValue(d, out var c) ? c.Units : 0),
             days.Any(d => unitRate(d) is null || standing(d) is null || vat(d) is null) ? missing : null);
     }
 

@@ -12,7 +12,7 @@ public class StatementChecksTests
         new(Supplier.BritishGas, To, From, To, [], charges, totals, [], []);
 
     private static StatementCharge Energy(UtilityType utility, decimal amount, decimal kwh, decimal rate, decimal? gasUnits = null, decimal? cv = null) =>
-        new(utility, ChargeKind.Energy, "Energy", From, To, amount, Kwh: kwh, UnitRate: rate, GasUnits: gasUnits, PrintedCalorificValue: cv);
+        new(utility, ChargeKind.Usage, "Energy", From, To, amount, Units: kwh, UnitRate: rate, GasUnits: gasUnits, PrintedCalorificValue: cv);
 
     private static StatementCharge Standing(UtilityType utility, decimal amount, int days, decimal rate) =>
         new(utility, ChargeKind.StandingCharge, "Standing charge", From, To, amount, Days: days, StandingCharge: rate);
@@ -62,7 +62,7 @@ public class StatementChecksTests
     {
         Assert.Contains("Electricity has lines but no total.",
             StatementChecks.Check(Statement(Totals(0m), Energy(UtilityType.Electricity, 61.50m, 300m, 20.5m))).Problems);
-        Assert.Contains("No gas or electricity total was found.", StatementChecks.Check(Statement(new Dictionary<UtilityType, decimal>())).Problems);
+        Assert.Contains("No total was found.", StatementChecks.Check(Statement(new Dictionary<UtilityType, decimal>())).Problems);
     }
 
     [Theory]
@@ -102,12 +102,45 @@ public class StatementChecksTests
     {
         var (_, warnings) = StatementChecks.Check(Statement(Totals(3m),
             new StatementCharge(UtilityType.Gas, ChargeKind.Other, "Something new", From, From, 1m),
-            new StatementCharge(UtilityType.Gas, ChargeKind.Energy, "Energy", From, To, 1m),
+            new StatementCharge(UtilityType.Gas, ChargeKind.Usage, "Energy", From, To, 1m),
             new StatementCharge(UtilityType.Gas, ChargeKind.StandingCharge, "Standing charge", From, To, 1m)));
 
         Assert.Equal(3, warnings.Count);
         Assert.Contains("isn't a kind of line this app knows", warnings[0]);
         Assert.Contains("has no kWh at a rate", warnings[1]);
         Assert.Contains("has no days at a rate", warnings[2]);
+    }
+
+    private static StatementCharge Water(ChargeService service, ChargeKind kind, decimal amount, decimal? units = null, decimal? rate = null) =>
+        new(UtilityType.Water, kind, kind.ToString(), From, To, amount, Units: units, UnitRate: rate, Service: service);
+
+    private static StatementContents WaterStatement(decimal total, Dictionary<ChargeService, decimal> subtotals, decimal? share, params StatementCharge[] charges) =>
+        new(Supplier.SouthEastWater, To, From, To, [], charges, new Dictionary<UtilityType, decimal> { [UtilityType.Water] = total }, [], [], subtotals, share);
+
+    [Fact]
+    public void Each_water_services_lines_must_add_up_to_its_subtotal()
+    {
+        var (problems, _) = StatementChecks.Check(WaterStatement(30m,
+            new() { [ChargeService.TapWater] = 20m, [ChargeService.WasteWater] = 10m }, null,
+            Water(ChargeService.TapWater, ChargeKind.StandingCharge, 15m), Water(ChargeService.WasteWater, ChargeKind.StandingCharge, 15m)));
+
+        Assert.Equal(
+        [
+            "Tap water's lines add up to £15.00, but its subtotal is £20.00: a line wasn't read, or was misread.",
+            "Waste water's lines add up to £15.00, but its subtotal is £10.00: a line wasn't read, or was misread."
+        ], problems);
+    }
+
+    [Fact]
+    public void Waste_waters_usage_not_the_stated_share_of_tap_waters_is_flagged_and_m3_are_named()
+    {
+        var (_, warnings) = StatementChecks.Check(WaterStatement(50m,
+            new() { [ChargeService.TapWater] = 20m, [ChargeService.WasteWater] = 30m }, 92.5m,
+            Water(ChargeService.TapWater, ChargeKind.Usage, 20m, 10m, 200m), Water(ChargeService.WasteWater, ChargeKind.Usage, 30m, 10m, 300m)));
+
+        Assert.Equal(["Waste water's usage from 5 Mar 2030, 10 m³, isn't 92.5% of tap water's (10 m³)."], warnings);
+        var (_, off) = StatementChecks.Check(WaterStatement(20.10m, new() { [ChargeService.TapWater] = 20.10m }, null,
+            Water(ChargeService.TapWater, ChargeKind.Usage, 20.10m, 10m, 200m)));
+        Assert.Contains("10 m³ at 200p comes to £20.00", Assert.Single(off));
     }
 }

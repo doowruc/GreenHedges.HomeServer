@@ -73,6 +73,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
         {
             e.HasQueryFilter(s => s.Account!.UserId == CurrentUserId);
             e.Property(s => s.Vat).HasPrecision(10, 2);
+            e.Property(s => s.ReturnToSewer).HasPrecision(5, 2);
             // The same statement can't be imported twice; a re-issued one covers a different period or has a later date.
             e.HasIndex(s => new { s.AccountId, s.StatementDate, s.CoveringFrom, s.CoveringTo }).IsUnique();
             e.HasMany(s => s.Lines)
@@ -88,8 +89,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
             e.Property(l => l.Kind).HasConversion<string>().HasMaxLength(30);
             e.Property(l => l.StartReadKind).HasConversion<string>().HasMaxLength(30);
             e.Property(l => l.EndReadKind).HasConversion<string>().HasMaxLength(30);
+            e.Property(l => l.Service).HasConversion<string>().HasMaxLength(30);
             e.Property(l => l.Amount).HasPrecision(10, 2);
-            e.Property(l => l.Kwh).HasPrecision(12, 3);
+            e.Property(l => l.Units).HasPrecision(12, 3);
             e.Property(l => l.UnitRate).HasPrecision(9, 3);
             e.Property(l => l.StandingCharge).HasPrecision(9, 3);
             e.Property(l => l.GasUnits).HasPrecision(12, 3);

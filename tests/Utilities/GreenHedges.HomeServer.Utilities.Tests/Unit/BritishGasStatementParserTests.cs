@@ -46,10 +46,10 @@ public class BritishGasStatementParserTests
     [Fact]
     public void An_energy_charge_runs_read_to_read_with_its_kwh_rate_gas_units_and_reads()
     {
-        var gas = Single(Parse(Statement2024()), UtilityType.Gas, ChargeKind.Energy);
+        var gas = Single(Parse(Statement2024()), UtilityType.Gas, ChargeKind.Usage);
 
         Assert.Equal((D(2030, 3, 5), D(2030, 4, 4), 17.94m), (gas.From, gas.To, gas.Amount));
-        Assert.Equal((415.2m, 4.321m), (gas.Kwh, gas.UnitRate));
+        Assert.Equal((415.2m, 4.321m), (gas.Units, gas.UnitRate));
         Assert.Equal((37.1m, 39.4m), (gas.GasUnits, gas.PrintedCalorificValue));
         Assert.Equal(new MeterRead(1000.0m, D(2030, 3, 5), ReadKind.Actual), gas.StartRead);
         Assert.Equal(new MeterRead(1037.1m, D(2030, 4, 4), ReadKind.Estimated), gas.EndRead);
@@ -58,7 +58,7 @@ public class BritishGasStatementParserTests
     [Fact]
     public void A_read_can_follow_the_end_date_on_the_same_line()
     {
-        var electricity = Single(Parse(Statement2024()), UtilityType.Electricity, ChargeKind.Energy);
+        var electricity = Single(Parse(Statement2024()), UtilityType.Electricity, ChargeKind.Usage);
 
         Assert.Equal(new MeterRead(5000.0m, D(2030, 3, 5), ReadKind.Initial), electricity.StartRead);
         Assert.Equal(new MeterRead(5300.0m, D(2030, 4, 4), ReadKind.Actual), electricity.EndRead);
@@ -68,7 +68,7 @@ public class BritishGasStatementParserTests
     [Fact]
     public void Gas_kwh_give_the_calorific_value_they_were_worked_out_with()
     {
-        var gas = Single(Parse(Statement2024()), UtilityType.Gas, ChargeKind.Energy);
+        var gas = Single(Parse(Statement2024()), UtilityType.Gas, ChargeKind.Usage);
 
         // 415.2 × 3.6 ÷ (37.1 × 1.02264): the printed 39.4 is rounded.
         Assert.Equal(39.397m, gas.CalorificValue);
@@ -173,10 +173,10 @@ public class BritishGasStatementParserTests
         Assert.Equal(
         [
             (ChargeKind.Cancellation, D(2030, 2, 1), D(2030, 3, 1), -20m, null, null),
-            (ChargeKind.Energy, D(2030, 2, 1), D(2030, 3, 1), 25m, 500m, null),
+            (ChargeKind.Usage, D(2030, 2, 1), D(2030, 3, 1), 25m, 500m, null),
             (ChargeKind.Cancellation, D(2030, 2, 1), D(2030, 3, 1), -7m, null, 28),
             (ChargeKind.StandingCharge, D(2030, 2, 2), D(2030, 3, 1), 7m, null, 28)
-        ], gas.Select(c => (c.Kind, c.From, c.To, c.Amount, c.Kwh, c.Days)));
+        ], gas.Select(c => (c.Kind, c.From, c.To, c.Amount, c.Units, c.Days)));
         Assert.Equal((44.7m, ReadKind.Actual, ReadKind.Actual), (gas[1].GasUnits, gas[1].StartRead!.Kind, gas[1].EndRead!.Kind));
     }
 
@@ -220,7 +220,7 @@ public class BritishGasStatementParserTests
 
         var charge = Parse(Lines(Header(), gas)).Charges.Single();
 
-        Assert.Equal((D(2030, 3, 1), D(2030, 4, 1), 1234.5m, 1103.4m), (charge.From, charge.To, charge.Kwh, charge.GasUnits));
+        Assert.Equal((D(2030, 3, 1), D(2030, 4, 1), 1234.5m, 1103.4m), (charge.From, charge.To, charge.Units, charge.GasUnits));
     }
 
     [Fact]

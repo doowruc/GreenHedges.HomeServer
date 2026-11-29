@@ -19,7 +19,7 @@
             <strong>Since the last statement</strong> (@BillsFormat.Dates(since.From, since.To), @BillsFormat.Plural(since.Days, "day", "days")):
             @if (since.Cost is { } cost)
             {
-                <span class="fw-semibold amount">@Money(cost)</span><text> including VAT, for @since.Kwh.ToString("#,0") kWh.</text>
+                <span class="fw-semibold amount">@Money(cost)</span><text> including VAT, for @since.Units.ToString("#,0") kWh.</text>
             }
             else
             {
@@ -59,7 +59,7 @@
                             <span class="badge text-bg-secondary ms-1" title="@m.BilledDays of @m.DaysInMonth days billed, @m.CalculatedDays calculated, @m.LikeDays both">part</span>
                         }
                     </td>
-                    <td class="text-end">@(m.CalculatedDays > 0 ? m.Kwh.ToString("#,0") : "")</td>
+                    <td class="text-end">@(m.CalculatedDays > 0 ? m.Units.ToString("#,0") : "")</td>
                     <td class="text-end">@Money(m.Billed)</td>
                     <td class="text-end">@(m.Credits is < 0 ? Money(m.Credits) : "")</td>
                     <td class="text-end">@Money(m.Calculated)</td>

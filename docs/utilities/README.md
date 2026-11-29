@@ -47,10 +47,11 @@ The preview shows, for each utility, before anything is saved:
 
 ## Bills
 
-**Bills** in the menu lists the statements imported, newest first: the statement date, the period it covers, gas and
-electricity (each its lines added up, excluding VAT), the VAT, the total, the total **per week** (over the days it
+**Bills** in the menu lists the statements imported, energy and water together, newest first: the statement date and
+supplier, the period it covers, each utility's charges (its lines added up, excluding VAT), the VAT, the total, the total **per week** (over the days it
 covers, read to read: "1 Oct to 1 Nov" is 31 days) and what was paid. A statement's page has its
-lines by fuel (each with its dates, what it's made of, e.g. kWh at a unit rate, and any meter reads) and its
+lines by utility (water's by service: tap water and waste water), each with its dates, what it's made of (e.g. kWh
+or m³ at a unit rate) and any meter reads, and its
 payments, its PDF to download, and **Delete** (it can be imported again).
 
 Statements are a ledger: when a later statement revises an earlier one's estimates, it takes off what was charged
@@ -58,7 +59,8 @@ before and charges it again, so both are kept and add up.
 
 ### Importing statements
 
-**Import statements** on the Bills page. Choose any number of statement PDFs at once (British Gas's, for now); the
+**Import statements** on the Bills page. Choose any number of statement PDFs at once (British Gas's, and South East Water's since mid-2020: the older
+layouts aren't read yet, nor are its water use reports); the
 preview shows, for each, before anything is saved:
 
 - its period, each fuel's total and lines, the VAT and payments;

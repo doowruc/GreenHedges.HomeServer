@@ -105,7 +105,7 @@ public static class TariffHistory
         foreach (var statement in statements)
             foreach (var line in statement.Charges.Where(c => c.Utility == utility))
             {
-                if (line.Kind == ChargeKind.Energy && line.UnitRate is { } rate)
+                if (line.Kind == ChargeKind.Usage && line.UnitRate is { } rate)
                 {
                     unit.Set(ReadToRead(line), rate, statement.StatementDate);
                     if (line.CalorificValue is { } cv) calorific.Set(ReadToRead(line), cv, statement.StatementDate);

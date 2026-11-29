@@ -112,4 +112,15 @@ public class StatementTextTests
         Assert.False(reading.CanImport);
         Assert.Contains(reading.Problems, p => p.StartsWith("Gas's lines add up to £17.94"));
     }
+
+    [Fact]
+    public void A_parser_can_choose_each_lines_words_by_where_they_are()
+    {
+        var text = new StatementText([[
+            new PageWord("Explanation", 33, 700), new PageWord("Usage", 210, 700), new PageWord("£1.00", 500, 700),
+            new PageWord("Tap", 65, 680), new PageWord("water", 90, 680)
+        ]]);
+
+        Assert.Equal(["Usage £1.00", "Tap water"], text.Lines(line => line.Where(w => w.Left >= 200 || line[0].Left >= 50)));
+    }
 }
