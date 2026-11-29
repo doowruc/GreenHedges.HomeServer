@@ -13,7 +13,7 @@ the agreed plan; [Build order](#build-order) says how far it has got, and the [R
 2. **A page per utility:** a chart of units a day by date with a trendline, a form to add a reading, and the table.
 3. **Import:** bring in the existing sheet once.
 4. **Bills:** what each statement charged, and what the readings come to at the tariff in force at the time, side by
-   side; gas and electricity first, water later. See [Bills](#bills).
+   side; gas and electricity first ([Bills](#bills)), then water ([Water bills](#water-bills)).
 
 **Constraints:**
 - **One login, one home.** Only I sign in; meters belong to the signed-in user.
@@ -281,6 +281,67 @@ statement is missing (its estimates were cancelled by a later one, so billed sho
   credits, calculated and the difference, a month only partly covered marked, a difference of £1 or more highlighted.
 - **Dashboard** (step 9): electricity's and gas's cost since the last statement.
 
+## Water bills
+
+The water supplier (South East Water) sends a statement about every six months, after reading the meter. It bills
+two services: **tap water** (the water supply) and **waste water** ("down the drain", collected for the sewerage
+company). Everything for energy carries over, read the same way, except where this section says otherwise.
+
+### The statements
+
+Three layouts over the years. **The one used since mid-2020** is read now; the two before it (2015 to mid-2020) can
+come later, as a second and third parser, if their history is wanted. Checked against the 2020-on statements:
+
+- **The header** gives `Statement date: 05 Nov 30` and `Period: 12 May 30 - 03 Nov 30`, read to read. The account
+  number and meter number are printed too, and never read.
+- **Meter reads** are whole m³: `Previous reading 12 May 30 1000 -` and `Latest read 03 Nov 30 1050 50m3`; a read can
+  be `(calculated)` (the supplier's estimate), on its own line or after "read", and is treated as estimated.
+- **Each service** has a heading (`Tap water`, `Down the drain`), then its lines and a `Subtotal`, then the statement's
+  `Total charges`:
+  - **Usage:** `Usage Charge (12 May 30 - 03 Nov 30) 50.00m3 250.00p per m3 £125.00`. A period running over 31 March,
+    when prices change, is split in two at it, the m³ shared by days: the days up to 31 March (including it) and from
+    1 April, of the read-to-read days (e.g. 50 m³ over 150 days with 100 up to 31 March: 33.33 and 16.67). The parser
+    makes the first part end where the second starts, so it's read to read like every usage line.
+  - **Standing charge:** `Standing Charge (01 Oct 30 - 31 Mar 31) £20.00`: a lump for six months **in advance**, both
+    halves of a charging year (April to March) the same, half the year's charge. No days or daily rate are printed:
+    they're worked out (the half's days, and its amount over them).
+  - **Waste water** is charged on a share of the water used, printed in words: `waste water is calculated at 92.5% of
+    the water used` (or "wastewater"). Its usage lines are that share of tap water's, line by line.
+- **No VAT:** water for a home is zero-rated, and the statements have none.
+- **The page** has a column of explanations on the left (from about x=33) whose words share lines with the charges
+  (from about x=208), while the service headings are at about x=65. So the parser reads its lines from the words by
+  column: headings from the left, charges and the header from the right. The m³'s superscript 3s come out on lines of
+  their own and are skipped.
+- **Not statements:** the supplier's "water use report" PDFs, which are in the same folder, aren't recognised.
+
+**Checks:** each service's lines must add up to its subtotal, and the services to the total, to the penny, or the
+statement is refused. Warnings: m³ × rate more than 2p from a usage line's amount; a waste water line's m³ not the
+share of tap water's (to 0.01 m³).
+
+### What changes
+
+- **Service:** a statement line (`StatementCharge`, `StatementLine`) gets a **service**: none for energy, **tap
+  water** or **waste water** for water. Water's rates are per service: two unit rates and two standing charges.
+- **Units, not kWh:** the quantity on a usage line is in the utility's unit, kWh or m³, so `Kwh` becomes **`Units`**
+  (a column rename), and **energy** lines become **usage** lines (`ChargeKind.Usage`; the stored text updated by the
+  migration).
+- **The waste water share** is a header fact kept with the statement (`ReturnToSewer`, a percentage).
+- **VAT** is set only for the utilities a statement charges (a British Gas statement's 5% isn't water's), and water's
+  is 0%.
+- **Water's unit rates and standing charges carry on to the end of the charging year** (31 March) after the last
+  statement, as its prices only change on 1 April; from then on it needs the next statement, or a rate entered by
+  hand. Energy's don't carry on.
+- **Entered rates** get a service, for water. A water standing charge is entered as a year's amount (as the supplier
+  publishes it) and used as its daily share.
+- **Costs:** a water day costs its m³ × (tap water's unit rate + the waste water share × waste water's unit rate),
+  plus both standing charges' daily shares; no VAT. Billed is the lines spread over their days, as for energy: a
+  standing charge over its six months.
+- **Meter reads** are checked against the readings to the nearest m³ (within 0.5), as they're printed whole.
+- **Pages:** the Bills list has a column per utility that has statements (electricity, gas, water) and its total is
+  all of them and the VAT; a statement's page groups its lines by utility, then service. The Tariffs page has a Water
+  card with each service's rates and the share. The Water page has the Costs section, and the dashboard its cost since
+  the last statement.
+
 ## Hosting
 
 | Thing | Value |
@@ -301,7 +362,7 @@ statement is missing (its estimates were cancelled by a later one, so billed sho
 
 One branch and PR each:
 
-**Progress:** steps 1 (PR #104), 2 (PR #106), 3 (PR #107), 4 (PR #108) and 5 (PR #109) done, and it's deployed; 6 (PR #168) and 7 (PR #169) and 8a (PR #170) and 8b (PR #171) and 9 (PR #172) done: the bills plan is complete. Later: water bills.
+**Progress:** steps 1 (PR #104), 2 (PR #106), 3 (PR #107), 4 (PR #108) and 5 (PR #109) done, and it's deployed; 6 (PR #168) and 7 (PR #169) and 8a (PR #170) and 8b (PR #171) and 9 (PR #172) done: the bills plan is complete. Next: water bills, 10.
 
 1. **Skeleton.** The project on `Common.Web` (sign-in, `/health`, backups, alerts, heartbeat and telemetry, all off
    until configured), the data model and first migration, a dashboard with each utility's latest reading, the test
@@ -324,4 +385,11 @@ One branch and PR each:
 9. **Costs.** The costs service (`ChargeDays`, `UtilityCosts`); billed and calculated by month on the Electricity and
    Gas pages, and the cost since the last statement there and on the dashboard.
 
-**Later:** water bills (a second parser).
+10. **Water statements.** The column-reading `StatementText`, the South East Water parser and its checks (pure, unit
+    tested, and checked against the real statements); a line's service, `Units` and `Usage`, and the waste water share
+    (a migration); the import and the Bills pages for any utility.
+11. **Water rates and costs.** Rates per service, carrying on to 31 March; VAT for the utilities a statement charges,
+    and none for water; entered rates with a service; the Water card on the Tariffs page; costs on the Water page and
+    the dashboard.
+
+**Later:** the water statements' two older layouts (2015 to mid-2020).
