@@ -2,17 +2,21 @@ using Microsoft.AspNetCore.Mvc;
 using GreenHedges.HomeServer.Utilities.Data;
 using GreenHedges.HomeServer.Utilities.Models;
 using GreenHedges.HomeServer.Utilities.Services;
+using GreenHedges.HomeServer.Utilities.Services.Bills;
 using GreenHedges.HomeServer.Utilities.ViewModels;
 
 namespace GreenHedges.HomeServer.Utilities.Pages.Readings;
 
 /// <summary>A utility's page: the form to add a reading, its readings with their figures worked out (latest first), and its meters.</summary>
-public class IndexModel(AppDbContext db, UtilityReadings readings) : UtilityPageModel(db)
+public class IndexModel(AppDbContext db, UtilityReadings readings, CostsLoader costs) : UtilityPageModel(db)
 {
     [BindProperty]
     public ReadingInput Reading { get; set; } = new();
 
     public UtilityHistory History { get; private set; } = null!;
+
+    /// <summary>Electricity's and gas's costs, billed and calculated; null for water, or with no statements.</summary>
+    public UtilityCostsResult? Costs { get; private set; }
 
     /// <summary>The chart's data (<see cref="UtilityChart"/>); null with too few readings to draw one.</summary>
     public string? ChartJson => UtilityChart.For(History);
@@ -27,6 +31,7 @@ public class IndexModel(AppDbContext db, UtilityReadings readings) : UtilityPage
     {
         if (!LoadUtility()) return NotFound();
         History = await readings.LoadAsync(Type);
+        Costs = await costs.LoadAsync(Type);
         Reading.Date = Today;
         return Page();
     }
@@ -39,6 +44,7 @@ public class IndexModel(AppDbContext db, UtilityReadings readings) : UtilityPage
         if (!ModelState.IsValid || meterId is null)
         {
             History = await readings.LoadAsync(Type);
+            Costs = await costs.LoadAsync(Type);
             return Page();
         }
 

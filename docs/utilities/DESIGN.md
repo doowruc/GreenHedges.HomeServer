@@ -243,18 +243,29 @@ new tariff's first month, or a statement not imported), and tariffs (name, start
 
 ### Costs
 
-Worked out, never stored, in a pure service with unit tests:
+Worked out, never stored (`UtilityCosts`, pure, unit tested), for electricity and gas, all including VAT:
 
-- **Calculated:** each reading's units (gas: m³ to kWh with the worked-out calorific value for those days; after the
-  last statement, the latest one) are spread evenly over its days, read to read as the statements do; each day costs its share of units × the unit rate that
-  day, plus the standing charge, plus VAT at that day's rate. A day with no rate has no figure, and the page says which
-  dates need a rate. Credits can't be calculated, so they appear only as billed.
-- **Billed:** each statement line spread over its days (energy read to read, standing charges both ends, a credit on
-  its day), so cancellations and revisions land on
-  the days they correct; VAT at the rate for each day, as statements before 2026 don't split it by fuel; each
-  statement's own VAT is shown beside it to check.
-- **By month and by statement period**, billed against calculated and the difference (estimates, credits, rounding).
-  **Since the last statement:** calculated up to the latest reading.
+- **Billed:** each statement line spread evenly over its days (`ChargeDays`: energy read to read, standing charges
+  and cancellations that give days both ends, other cancellations read to read, a credit on its day; payments left
+  out), so cancellations and revisions land on the days they correct, with VAT at the fuel's rate for each day.
+  Credits are kept apart: they can't be calculated, so they'd only be a difference. A month's billed days are the
+  days the statements bill its **energy** for (standing charges land a day later; over whole months that evens out).
+- **Calculated:** each reading's units spread evenly over its days (from the reading before up to, not including,
+  its own: read to read, as the statements); each day costs its share × the unit rate that day, plus the standing
+  charge, plus VAT. Gas's m³ become kWh at the calorific value for the day (after the statements', the latest). A day
+  without a unit rate, standing charge or VAT rate (statements' or entered) has no figure.
+- **By month**, latest first: billed (and credits) over its billed days, calculated over its calculated days, and the
+  **difference over the days both cover**, so a month either only partly covers (the first, the current, one with a
+  statement missing) isn't a false difference. Such a month is marked. Not by statement: a re-issued statement's
+  total includes cancelling an earlier one's estimates, so a statement-by-statement comparison would show differences
+  that aren't real; by month, they net out on their days.
+- **Since the last statement:** from the day after the fuel's last billed energy day to the day before the latest
+  reading, calculated; if any day has no rate, it says from when, rather than a part total.
+
+Checked against two years of real statements and the readings spreadsheet: electricity's billed and calculated agree
+within a penny in every month (credits apart); gas's within 2p, except two months where a revision spread its
+cancelled and charged-again lines over slightly different days (73p one way, then the other) and one where a
+statement is missing (its estimates were cancelled by a later one, so billed shows the cancellation alone).
 
 ### Pages
 
@@ -265,8 +276,9 @@ Worked out, never stored, in a pure service with unit tests:
   charges and VAT over time (and gas's calorific values), with the statements each came from; gaps and conflicts;
   **Read statements again**; and (step 8b) entering a rate or a tariff by hand, with each entered rate's use and
   differences, and pages to edit or delete one.
-- **Electricity, Gas:** a costs section: by month, billed and calculated, and the cost since the last statement.
-- **Dashboard:** each utility's cost since the last statement.
+- **Electricity, Gas** (step 9): a Costs section: the cost since the last statement, and by month kWh, billed,
+  credits, calculated and the difference, a month only partly covered marked, a difference of £1 or more highlighted.
+- **Dashboard** (step 9): electricity's and gas's cost since the last statement.
 
 ## Hosting
 
@@ -308,6 +320,7 @@ One branch and PR each:
    - **8a.** Each statement's tariffs, VAT by rate and VAT changes kept at import (and **Read statements again** for
      those imported before); the rates worked out from the statements (`TariffHistory`); the read-only Tariffs page.
    - **8b.** Tariffs, rates and VAT rates entered by hand, and where they differ from the statements.
-9. **Costs.** The costs service; billed and calculated on the Electricity and Gas pages and the dashboard.
+9. **Costs.** The costs service (`ChargeDays`, `UtilityCosts`); billed and calculated by month on the Electricity and
+   Gas pages, and the cost since the last statement there and on the dashboard.
 
 **Later:** water bills (a second parser).

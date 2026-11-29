@@ -45,6 +45,7 @@ builder.Services.AddScoped<UtilityReadings>();
 builder.Services.AddScoped<ReadingsImporter>();
 builder.Services.AddScoped<StatementImporter>();
 builder.Services.AddScoped<TariffRates>();
+builder.Services.AddScoped<CostsLoader>();
 // SQL Server: the server's shared instance, or the local container in development (see the README).
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.RequiredSetting("ConnectionStrings:Utilities"),

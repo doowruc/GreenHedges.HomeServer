@@ -3,7 +3,7 @@
 A web app for my home's electricity, gas and water meter readings, and the bills. Part of
 [GreenHedges.HomeServer](../../README.md); the plan, data model and build order are in [DESIGN.md](DESIGN.md).
 
-**So far** (build step 8b): a page each for **Electricity**, **Gas** and **Water**, with a form to add a reading (the
+**So far** (build step 9): a page each for **Electricity**, **Gas** and **Water**, with a form to add a reading (the
 date and what the meter shows) and the table of readings, latest first, with what the spreadsheet worked out: units
 used since the reading before, the days between them, and units a day (litres a day for water). Readings can be
 edited and deleted. Above the form, a **chart** of units a day at each reading's date, with a trendline (a polynomial
@@ -13,7 +13,8 @@ is trending, say). Click a month in the legend to hide or show it. A month is wo
 its 1st to the reading closest to the next month's 1st, so it needs a reading within 10 days of each; a month's line
 skips the years without. The **dashboard** shows each utility's latest reading and daily figure. **Importing** the spreadsheet
 the readings were kept in (below). **Bills:** the energy supplier's statements, imported from their PDFs (below), each
-with its lines, and the **tariffs** and rates over time worked out from them. And, as the other web apps, nightly **backups** with encrypted off-site copies and
+with its lines, the **tariffs** and rates over time worked out from them, and the **costs**: what was billed against
+what the readings come to at those rates, by month. And, as the other web apps, nightly **backups** with encrypted off-site copies and
 a daily pull to the Mac, email **alerts** and a **heartbeat** (below). It runs on the home server at
 `https://utilities.<home domain>`: [host setup](../../deploy/utilities/HOST-SETUP.md).
 
@@ -98,6 +99,20 @@ Statements always win: an entered rate is only used on days no statement covers,
 on how many days each is used, and where a statement says something different. So when the new tariff's first
 statement is imported, it takes over. Edit or delete an entered rate or tariff with its pencil. You need to have
 imported a statement first (rates belong to its account).
+
+## Costs
+
+The **Electricity** and **Gas** pages have a **Costs** section, all including VAT:
+
+- **Since the last statement:** your readings at the rates, from the day after the last statement's energy up to your
+  latest reading. If a day has no rate yet (a new tariff before its first statement), it says from when: enter one on
+  the Tariffs page. The dashboard shows it too.
+- **By month,** latest first: the kWh your readings give; **billed**, what the statements charged for the month's
+  days (spread over the days each line is for, so a later statement's revisions land on the days they correct), with
+  **credits** apart; **calculated**, your readings at the rates; and the **difference** between billed and
+  calculated over the days both cover. A month only partly covered (the first, the current one, or one whose
+  statement hasn't been imported) is marked *part*: hover over it for how many days each covers. A difference of £1
+  or more is highlighted: usually a missing statement, or estimates being revised.
 
 ## Running it locally
 

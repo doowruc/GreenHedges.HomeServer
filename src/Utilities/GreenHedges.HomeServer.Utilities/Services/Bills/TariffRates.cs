@@ -9,7 +9,9 @@ namespace GreenHedges.HomeServer.Utilities.Services.Bills;
 /// <param name="Statements">How many statements they come from.</param>
 /// <param name="WithoutHeaders">Statements imported before their tariffs and VAT were kept: read them again for those.</param>
 /// <param name="HasAccount">Whether there's an account to enter rates for (made by the first import).</param>
-public sealed record TariffRatesView(List<UtilityRates> Utilities, int Statements, int WithoutHeaders, bool HasAccount);
+/// <param name="Contents">The statements as they were read, for working out costs.</param>
+public sealed record TariffRatesView(List<UtilityRates> Utilities, int Statements, int WithoutHeaders, bool HasAccount,
+    List<StatementContents> Contents);
 
 /// <summary>
 /// Loads the imported statements as they were read (never their PDFs) and the rates and tariffs entered by hand, and
@@ -42,6 +44,6 @@ public class TariffRates(AppDbContext db, TimeProvider time)
         var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
 
         return new TariffRatesView(TariffHistory.Work(contents, today, enteredRates, enteredTariffs), statements.Count,
-            statements.Count(s => s.Vat.Count == 0), await db.Accounts.AnyAsync());
+            statements.Count(s => s.Vat.Count == 0), await db.Accounts.AnyAsync(), contents);
     }
 }

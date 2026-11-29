@@ -70,7 +70,9 @@ GreenHedges.HomeServer.Utilities/
                Bills/ (StatementImporter: uploads, preview and import, its planning pure and unit tested;
                BillsFormat: money, dates, a line's workings and reads, and AsCharge, a stored line projected as read;
                TariffHistory: each utility's rates over time worked out from statements, pure and unit tested;
-               TariffRates: loads the statements as read and works them out)
+               TariffRates: loads the statements as read and works them out; ChargeDays: which days a statement
+               line is for; UtilityCosts: billed and calculated costs by month and since the last statement, pure
+               and unit tested; CostsLoader: loads readings, statements and rates and works out the costs)
   Data/        AppDbContext (per-user query filters; AuditedDbContext from Common.Web), DesignTimeDbContextFactory, Migrations/
   Monitoring/  AppHealth (database probes; the heartbeat source), UtilitiesAlertMonitor (database, and Common's
                BackupMonitor for backups and off-site copies), UtilitiesAlertOptions
@@ -157,5 +159,12 @@ GreenHedges.HomeServer.Utilities/
   rate always wins, and a different entered one is reported. VAT carries on past the statements unless an entered
   rate is later than their last setting. One entered rate per account, utility, kind and date; values up to 1,000p
   (100 for VAT), three places (`RateRules`). Electricity and gas only.
+- **Costs are worked out, never stored** (`UtilityCosts`; the design notes, "Costs"), including VAT: billed is each
+  line spread over its days (`ChargeDays`, the one rule for which days a line is for, also used for the rates), credits
+  apart; calculated is each reading's units spread read to read × the day's rates (gas at the day's calorific value,
+  the latest after the statements'); a day with no rate has no figure. Months compare only the days both cover. Since
+  the last statement runs from the day after the last billed energy day to the day before the latest reading, and
+  says from when a rate is needed rather than give a part total. Shown on the Electricity and Gas pages
+  (`Shared/_Costs`) and the dashboard; water has none.
 - **Never commit the real spreadsheet or a bill,** or put their figures in tests: `TestWorkbook` builds made-up
   sheets in code, and `TestStatement` made-up statements (as lines, or as PDFs).

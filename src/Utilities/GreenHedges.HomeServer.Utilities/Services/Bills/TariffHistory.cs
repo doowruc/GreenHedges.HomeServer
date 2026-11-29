@@ -153,7 +153,8 @@ public static class TariffHistory
         if (entered.Count > 0)
         {
             var start = statements.FirstDay is { } f && f < entered[0].From ? f : entered[0].From;
-            var end = statements.LastDay is { } l && l > today ? l : today;
+            // Up to today, or the last statement or entered rate if later: an entered rate is in force from its own date on.
+            var end = new[] { statements.LastDay ?? today, today, entered[^1].From }.Max();
             for (var day = start; day <= end; day = day.AddDays(1))
                 if (!days.ContainsKey(day) && entered.LastOrDefault(r => r.From <= day) is { } rate)
                     days[day] = (rate.Value, null, rate.Id);
@@ -231,8 +232,8 @@ public static class TariffHistory
             .Select(r => new RateGap(what, r.From, r.To, lastStatementDay is not { } l || r.From > l));
     }
 
-    /// <summary>An energy line's days: from its first read up to, not including, the day of its last.</summary>
-    private static (DateOnly From, DateOnly To) ReadToRead(StatementCharge line) => (line.From, line.To > line.From ? line.To.AddDays(-1) : line.From);
+    /// <summary>An energy line's days (<see cref="ChargeDays"/>).</summary>
+    private static (DateOnly From, DateOnly To) ReadToRead(StatementCharge line) => ChargeDays.ReadToRead(line.From, line.To);
 
     private static DateOnly? Later(DateOnly? a, DateOnly? b) => a is null ? b : b is null ? a : a > b ? a : b;
 
