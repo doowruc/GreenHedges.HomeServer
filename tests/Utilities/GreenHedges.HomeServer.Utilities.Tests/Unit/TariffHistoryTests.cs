@@ -236,4 +236,12 @@ public class TariffHistoryTests
 
         Assert.Equal(["Earlier", "Later"], tariffs.Select(t => t.Name));
     }
+
+    [Fact]
+    public void An_entered_rate_dated_after_today_is_in_force_from_its_date()
+    {
+        var rates = With(E, D(3, 20), [Entered(1, RateKind.UnitRate, D(5, 1), 22m)], March());
+
+        Assert.Equal(new RatePeriod(D(5, 1), null, 22m, null, null, 1), rates.UnitRates[^1]);
+    }
 }

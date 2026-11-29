@@ -63,6 +63,11 @@
     </form>
 </div></div>
 
+@if (Model.Costs is { } costs)
+{
+    <partial name="_Costs" model="costs" />
+}
+
 @if (history.Rows.Count == 0)
 {
     <p class="text-body-secondary">No @Model.Lower readings yet. The first one is where counting starts; units used come with the second.</p>

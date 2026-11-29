@@ -26,6 +26,20 @@
                 {
                     <div class="text-body-secondary mt-1">No readings yet</div>
                 }
+                @if (Model.Costs.GetValueOrDefault(utility.Utility)?.Since is { } since)
+                {
+                    <div class="small mt-1" data-since>
+                        Since the last statement:
+                        @if (since.Cost is { } cost)
+                        {
+                            <span class="fw-semibold amount">@BillsFormat.Money(Math.Round(cost, 2))</span><text> (@BillsFormat.Plural(since.Days, "day", "days"))</text>
+                        }
+                        else
+                        {
+                            <span class="text-warning-emphasis">needs a rate</span>
+                        }
+                    </div>
+                }
                 <a asp-page="/Readings/Index" asp-route-utility="@utility.Utility" class="stretched-link" aria-label="@utility.Utility readings"></a>
             </div></div>
         </div>

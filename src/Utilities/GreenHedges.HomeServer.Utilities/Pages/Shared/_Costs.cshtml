@@ -1,0 +1,72 @@
+@model UtilityCostsResult
+@*
+    A utility's costs: since the last statement, and each month's billed and calculated, all including VAT. Billed is
+    what the statements charged for the month's days (credits apart); calculated, the readings × the rates; the
+    difference is over the days both cover.
+*@
+@{
+    var since = Model.Since;
+    string Money(decimal? amount) => amount is { } a ? BillsFormat.Money(Math.Round(a, 2)) : "";
+}
+<div class="card shadow-sm mb-4" data-costs><div class="card-body">
+    <div class="d-flex align-items-center mb-2">
+        <h2 class="h6 mb-0 me-auto">Costs</h2>
+        <a asp-page="/Tariffs/Index" class="small">Tariffs</a>
+    </div>
+    @if (since is not null)
+    {
+        <p data-since class="mb-2">
+            <strong>Since the last statement</strong> (@BillsFormat.Dates(since.From, since.To), @BillsFormat.Plural(since.Days, "day", "days")):
+            @if (since.Cost is { } cost)
+            {
+                <span class="fw-semibold amount">@Money(cost)</span><text> including VAT, for @since.Kwh.ToString("#,0") kWh.</text>
+            }
+            else
+            {
+                <span class="text-warning-emphasis">needs a rate from @BillsFormat.Date(since.NeedsRateFrom!.Value): <a asp-page="/Tariffs/Index">enter one</a>.</span>
+            }
+        </p>
+    }
+    @if (Model.Months.Count == 0)
+    {
+        <p class="text-body-secondary mb-0">No costs yet: they need statements, or rates and readings.</p>
+    }
+    else
+    {
+        <p class="small text-body-secondary mb-2">Including VAT. <strong>Billed</strong> is what the statements charged for the
+            month's days, credits apart; <strong>calculated</strong>, your readings at the rates; the <strong>difference</strong>
+            is over the days both cover. A month only partly covered is marked.</p>
+        <div class="table-responsive"><table class="table table-sm align-middle mb-0" data-months>
+            <thead class="table-head">
+                <tr>
+                    <th>Month</th>
+                    <th class="text-end">kWh</th>
+                    <th class="text-end">Billed</th>
+                    <th class="text-end">Credits</th>
+                    <th class="text-end">Calculated</th>
+                    <th class="text-end">Difference</th>
+                </tr>
+            </thead>
+            <tbody class="amount">
+            @foreach (var m in Model.Months)
+            {
+                var off = m.Difference is { } d && Math.Abs(d) >= 1;
+                <tr class="@(off ? "table-warning" : null)">
+                    <td class="text-nowrap">
+                        @m.First.ToString("MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))
+                        @if (!m.Whole)
+                        {
+                            <span class="badge text-bg-secondary ms-1" title="@m.BilledDays of @m.DaysInMonth days billed, @m.CalculatedDays calculated, @m.LikeDays both">part</span>
+                        }
+                    </td>
+                    <td class="text-end">@(m.CalculatedDays > 0 ? m.Kwh.ToString("#,0") : "")</td>
+                    <td class="text-end">@Money(m.Billed)</td>
+                    <td class="text-end">@(m.Credits is < 0 ? Money(m.Credits) : "")</td>
+                    <td class="text-end">@Money(m.Calculated)</td>
+                    <td class="text-end">@Money(m.Difference)</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div></div>
