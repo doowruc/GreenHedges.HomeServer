@@ -51,7 +51,8 @@ bills, and never the real spreadsheet.
 ```
 GreenHedges.HomeServer.Utilities/
   Models/      EF Core entities: Meter (the user-owned root; + UtilityType, MeterUnit), Reading; Bills.cs: Account
-               (the user-owned root for bills), Statement, StatementLine, StatementUpload
+               (the user-owned root for bills), Statement, StatementLine, StatementTariffEntry (table StatementTariffs),
+               StatementVatRate, StatementVatChange, StatementUpload
   ViewModels/  *Input classes for the forms: ReadingInput, MeterInput
   Services/    ReadingCalculations (each reading's units, days and units a day, and which meter a date belongs to;
                pure, unit tested), UtilityReadings (loads a utility's meters and readings, worked out: for its page
@@ -67,7 +68,9 @@ GreenHedges.HomeServer.Utilities/
                lines must add up to its total; per-line rounding only warns), StatementReader (all three for a
                PDF); the parsing and checks pure, unit tested), StatementContents (a statement as read),
                Bills/ (StatementImporter: uploads, preview and import, its planning pure and unit tested;
-               BillsFormat: money, dates, a line's workings and reads, and AsCharge, a stored line projected as read)
+               BillsFormat: money, dates, a line's workings and reads, and AsCharge, a stored line projected as read;
+               TariffHistory: each utility's rates over time worked out from statements, pure and unit tested;
+               TariffRates: loads the statements as read and works them out)
   Data/        AppDbContext (per-user query filters; AuditedDbContext from Common.Web), DesignTimeDbContextFactory, Migrations/
   Monitoring/  AppHealth (database probes; the heartbeat source), UtilitiesAlertMonitor (database, and Common's
                BackupMonitor for backups and off-site copies), UtilitiesAlertOptions
@@ -75,7 +78,8 @@ GreenHedges.HomeServer.Utilities/
                utility's pages, at /{utility}/…: /Electricity, /Gas, /Water), Readings/* (Index is the utility's
                page: the add form, the readings table and the meters; Edit, Delete; ReadingRules), Meters/* (Create
                at /{utility}/Meters/New, Edit with its Delete handler; MeterRules), Import/ (at /Import), Bills/
-               (Index at /Bills, Details at /Bills/{id} with its PDF, Delete, Import at /Bills/Import), Account/* (sign in/out),
+               (Index at /Bills, Details at /Bills/{id} with its PDF, Delete, Import at /Bills/Import), Tariffs/ (at /Tariffs,
+               with Read statements again), Account/* (sign in/out),
                Shared/ (layout)
   wwwroot/     css/site.css, js/color-mode.js (light/dark/system, as Vehicle Manager), js/tooltips.js (every
                title="…" becomes a Bootstrap tooltip: pages just write title), js/utility-chart.js (Chart.js
@@ -138,7 +142,13 @@ GreenHedges.HomeServer.Utilities/
   importing reads them again, saves the new ones that pass and deletes the uploads in one transaction (inside the
   execution strategy, as retries are on); cancelling deletes them. A statement already here, or twice in one upload,
   isn't imported again. The preview checks each actual or initial meter read against the reading that day, within
-  0.05 (statements print one decimal place). Log counts only. Tariffs, rates, VAT rates and calorific values come
-  in step 8, from the stored PDFs.
+  0.05 (statements print one decimal place). Log counts only. A statement's header facts (tariffs, VAT by rate,
+  VAT changes) are kept with it at import and go with it; **Read statements again** (`ReadAgainAsync`) re-reads every
+  stored PDF and replaces only those, never the lines, skipping one that now reads as another statement.
+- **Rates are worked out, never stored** (`TariffHistory`; the rules are in the design notes, "Tariffs"): unit rates
+  read to read and standing charges both ends, from energy and standing charge lines (not cancellations); the later
+  statement wins where they overlap (a different unit rate or standing charge is a conflict, a calorific value isn't);
+  VAT per fuel from single-rate statements and "VAT rate changed" lines; gaps per kind. Checked against the real
+  statements: their VAT works out to the penny. Hand-entered rates come in step 8b.
 - **Never commit the real spreadsheet or a bill,** or put their figures in tests: `TestWorkbook` builds made-up
   sheets in code, and `TestStatement` made-up statements (as lines, or as PDFs).

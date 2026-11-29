@@ -169,7 +169,66 @@ public class StatementImporter(AppDbContext db, ILogger<StatementImporter> logge
         return plans;
     }
 
-    private static Statement ToStatement(StatementContents contents, string fileName, byte[] pdf) => new()
+    /// <summary>
+    /// Reads every imported statement's PDF again and replaces what its header and summary give (its tariffs, its VAT
+    /// by rate and its VAT changes), one statement at a time: for statements imported before those were kept, or after
+    /// the parser learns more. Never its lines or amounts. A statement whose PDF now reads as a different statement
+    /// (another date or period), or can't be read, is left as it is.
+    /// </summary>
+    /// <returns>How many statements were read again, and how many were left as they are.</returns>
+    public async Task<(int Updated, int Skipped)> ReadAgainAsync()
+    {
+        var statements = await db.Statements.OrderBy(s => s.Id)
+            .Select(s => new { s.Id, s.StatementDate, s.CoveringFrom, s.CoveringTo }).ToListAsync();
+        var (updated, skipped) = (0, 0);
+        foreach (var statement in statements)
+        {
+            var pdf = await db.Statements.Where(s => s.Id == statement.Id).Select(s => s.Pdf).SingleAsync();
+            if (StatementReader.Read(pdf).Statement is not { } contents
+                || (contents.StatementDate, contents.CoveringFrom, contents.CoveringTo) != (statement.StatementDate, statement.CoveringFrom, statement.CoveringTo))
+            {
+                skipped++;
+                continue;
+            }
+
+            db.StatementTariffs.RemoveRange(await db.StatementTariffs.Where(t => t.StatementId == statement.Id).ToListAsync());
+            db.StatementVatRates.RemoveRange(await db.StatementVatRates.Where(v => v.StatementId == statement.Id).ToListAsync());
+            db.StatementVatChanges.RemoveRange(await db.StatementVatChanges.Where(v => v.StatementId == statement.Id).ToListAsync());
+            var (tariffs, vatRates, vatChanges) = HeaderFacts(contents);
+            foreach (var t in tariffs) t.StatementId = statement.Id;
+            foreach (var v in vatRates) v.StatementId = statement.Id;
+            foreach (var v in vatChanges) v.StatementId = statement.Id;
+            db.StatementTariffs.AddRange(tariffs);
+            db.StatementVatRates.AddRange(vatRates);
+            db.StatementVatChanges.AddRange(vatChanges);
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            updated++;
+        }
+
+        logger.LogInformation("Read {Updated} statements again; {Skipped} left as they were", updated, skipped);
+        return (updated, skipped);
+    }
+
+    /// <summary>What a statement's header and summary give, as rows.</summary>
+    private static (List<StatementTariffEntry> Tariffs, List<StatementVatRate> VatRates, List<StatementVatChange> VatChanges) HeaderFacts(StatementContents contents) =>
+    (
+        contents.Tariffs.Select(t => new StatementTariffEntry
+        {
+            Utility = t.Utility, Name = t.Name.Length > 100 ? t.Name[..100] : t.Name, Ends = t.Ends, ExitFee = t.ExitFee
+        }).ToList(),
+        contents.Vat.Select(v => new StatementVatRate { Rate = v.Rate, Amount = v.Amount }).ToList(),
+        contents.VatChanges.Select(v => new StatementVatChange { Utility = v.Utility, On = v.On, Rate = v.Rate }).ToList()
+    );
+
+    private static Statement ToStatement(StatementContents contents, string fileName, byte[] pdf)
+    {
+        var statement = NewStatement(contents, fileName, pdf);
+        (statement.Tariffs, statement.VatRates, statement.VatChanges) = HeaderFacts(contents);
+        return statement;
+    }
+
+    private static Statement NewStatement(StatementContents contents, string fileName, byte[] pdf) => new()
     {
         StatementDate = contents.StatementDate,
         CoveringFrom = contents.CoveringFrom,

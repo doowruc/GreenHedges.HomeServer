@@ -1,0 +1,129 @@
+@page "/Tariffs"
+@model GreenHedges.HomeServer.Utilities.Pages.Tariffs.IndexModel
+@{
+    ViewData["Title"] = "Tariffs";
+    var view = Model.Rates;
+    string Until(RatePeriod p) => p.To is { } to ? BillsFormat.Date(to) : "now";
+    string From(RatePeriod p) => p.FirstStatement == p.LastStatement
+        ? BillsFormat.Date(p.FirstStatement)
+        : $"{BillsFormat.Date(p.FirstStatement)} to {BillsFormat.Date(p.LastStatement)}";
+}
+
+<div class="d-flex align-items-center mb-3">
+    <h1 class="h3 mb-0 me-auto">Tariffs</h1>
+    @if (view.Statements > 0)
+    {
+        <form method="post" asp-page-handler="ReadAgain">
+            <button type="submit" class="btn btn-outline-secondary" title="Reads each statement's PDF again for its tariffs and VAT. Its lines and amounts stay as they are."><i class="bi bi-arrow-repeat me-1"></i>Read statements again</button>
+        </form>
+    }
+</div>
+
+@if (view.Statements == 0)
+{
+    <div class="card shadow-sm"><div class="card-body text-body-secondary">
+        No statements yet: the rates come from them. <a asp-page="/Bills/Import">Import</a> your supplier's statements to start.
+    </div></div>
+    return;
+}
+
+<p class="text-body-secondary">Worked out from @BillsFormat.Plural(view.Statements, "statement", "statements"): each line's dates and rates.
+    Where statements overlap, the later one's are used.</p>
+@if (view.WithoutHeaders > 0)
+{
+    <div class="alert alert-warning" data-without-headers>
+        @BillsFormat.Plural(view.WithoutHeaders, "statement was", "statements were") imported before their tariffs and VAT
+        were kept, so they're missing here. <strong>Read statements again</strong> to fill them in.
+    </div>
+}
+
+@foreach (var utility in view.Utilities)
+{
+    <div class="card shadow-sm mb-3" data-utility="@utility.Utility"><div class="card-body">
+        <h2 class="h5"><i class="bi @utility.Utility.Icon() me-2"></i>@utility.Utility</h2>
+        @if (utility.CoveredFrom is not { } coveredFrom || utility.CoveredTo is not { } coveredTo)
+        {
+            <p class="text-body-secondary mb-0">No statement has charged for @utility.Utility.ToString().ToLowerInvariant() yet.</p>
+            continue;
+        }
+        <p class="text-body-secondary">The statements cover @BillsFormat.Dates(coveredFrom, coveredTo). There are no rates after that yet.</p>
+
+        @foreach (var gap in utility.Gaps)
+        {
+            <div class="alert alert-warning py-2" data-gap>
+                No @gap.What.ToLowerInvariant() for @BillsFormat.Dates(gap.From, gap.To): probably a statement that hasn't been imported.
+            </div>
+        }
+        @foreach (var conflict in utility.Conflicts)
+        {
+            <div class="alert alert-warning py-2" data-conflict>
+                @conflict.What for @BillsFormat.Dates(conflict.From, conflict.To): @conflict.Earlier on the statement of
+                @BillsFormat.Date(conflict.EarlierStatement), but @conflict.Later on the later one of
+                @BillsFormat.Date(conflict.LaterStatement), which is used.
+            </div>
+        }
+
+        @if (utility.Tariffs.Count > 0)
+        {
+            <h3 class="h6 mt-3">Tariffs</h3>
+            <div class="table-responsive"><table class="table table-sm align-middle" data-tariffs>
+                <thead class="table-head"><tr><th>Name</th><th>On statements covering</th><th>Ends</th><th class="text-end">Exit fee</th></tr></thead>
+                <tbody class="amount">
+                @foreach (var t in utility.Tariffs)
+                {
+                    <tr>
+                        <td>@t.Name</td>
+                        <td>@BillsFormat.Dates(t.CoveredFrom, t.CoveredTo) (@BillsFormat.Plural(t.Statements, "statement", "statements"))</td>
+                        <td>@(t.Ends is { } ends ? BillsFormat.Date(ends) : "")</td>
+                        <td class="text-end">@(t.ExitFee is { } fee ? BillsFormat.Money(fee) : "")</td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
+
+        <div class="row g-3">
+            @foreach (var (title, unit, periods, data) in new[]
+            {
+                ("Unit rates", "p per kWh", utility.UnitRates, "unit-rates"),
+                ("Standing charges", "p per day", utility.StandingCharges, "standing-charges"),
+                ("VAT", "%", utility.Vat, "vat")
+            })
+            {
+                <div class="col-lg-4">
+                    <h3 class="h6 mt-2">@title</h3>
+                    <table class="table table-sm align-middle mb-0" data-rates="@data">
+                        <thead class="table-head"><tr><th>From</th><th>To</th><th class="text-end">@unit</th></tr></thead>
+                        <tbody class="amount">
+                        @foreach (var p in periods)
+                        {
+                            <tr title="From the statements of @From(p)">
+                                <td class="text-nowrap">@BillsFormat.Date(p.From)</td>
+                                <td class="text-nowrap">@Until(p)</td>
+                                <td class="text-end">@p.Value.ToString("0.###")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        @if (utility.CalorificValues.Count > 0)
+        {
+            <details class="mt-3">
+                <summary>Calorific values (@utility.CalorificValues.Count)</summary>
+                <p class="small text-body-secondary mt-2 mb-1">What each period's kWh were worked out with (statements print it rounded).</p>
+                <table class="table table-sm align-middle mb-0 w-auto" data-rates="calorific-values">
+                    <thead class="table-head"><tr><th>From</th><th>To</th><th class="text-end">MJ/m³</th></tr></thead>
+                    <tbody class="amount">
+                    @foreach (var p in utility.CalorificValues)
+                    {
+                        <tr><td class="text-nowrap">@BillsFormat.Date(p.From)</td><td class="text-nowrap">@Until(p)</td><td class="text-end">@p.Value.ToString("0.000")</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </details>
+        }
+    </div></div>
+}

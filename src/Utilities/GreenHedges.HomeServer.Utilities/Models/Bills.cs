@@ -57,6 +57,65 @@ public class Statement : AuditedEntity
     public byte[] Pdf { get; set; } = [];
 
     public List<StatementLine> Lines { get; set; } = [];
+
+    /// <summary>Each fuel's tariff, as its header gives it.</summary>
+    public List<StatementTariffEntry> Tariffs { get; set; } = [];
+
+    /// <summary>The VAT it charged at each rate.</summary>
+    public List<StatementVatRate> VatRates { get; set; } = [];
+
+    /// <summary>Where a fuel's VAT rate changed partway through.</summary>
+    public List<StatementVatChange> VatChanges { get; set; } = [];
+}
+
+/// <summary>A fuel's tariff on a statement's header (<see cref="StatementTariff"/>). Deleted with the statement.</summary>
+public class StatementTariffEntry : AuditedEntity
+{
+    public int Id { get; set; }
+
+    public int StatementId { get; set; }
+    public Statement? Statement { get; set; }
+
+    public UtilityType Utility { get; set; }
+
+    [Required, StringLength(100)]
+    public string Name { get; set; } = string.Empty;
+
+    public DateOnly? Ends { get; set; }
+
+    /// <summary>Pounds.</summary>
+    public decimal? ExitFee { get; set; }
+}
+
+/// <summary>The VAT a statement charged at one rate (<see cref="StatementVat"/>). Deleted with the statement.</summary>
+public class StatementVatRate : AuditedEntity
+{
+    public int Id { get; set; }
+
+    public int StatementId { get; set; }
+    public Statement? Statement { get; set; }
+
+    /// <summary>A percentage: 5 for 5%.</summary>
+    public decimal Rate { get; set; }
+
+    /// <summary>Pounds: charged positive, refunded negative.</summary>
+    public decimal Amount { get; set; }
+}
+
+/// <summary>A fuel's VAT rate changing partway through a statement (<see cref="VatChange"/>). Deleted with the statement.</summary>
+public class StatementVatChange : AuditedEntity
+{
+    public int Id { get; set; }
+
+    public int StatementId { get; set; }
+    public Statement? Statement { get; set; }
+
+    public UtilityType Utility { get; set; }
+
+    public DateOnly On { get; set; }
+
+    /// <summary>The new rate, a percentage.</summary>
+    public decimal Rate { get; set; }
 }
 
 /// <summary>A line of a statement with an amount, as read (<see cref="StatementCharge"/>).</summary>

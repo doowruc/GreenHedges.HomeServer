@@ -361,6 +361,63 @@ namespace GreenHedges.HomeServer.Utilities.Data.Migrations
                     b.ToTable("StatementLines");
                 });
 
+            modelBuilder.Entity("GreenHedges.HomeServer.Utilities.Models.StatementTariffEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AddedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("AddedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("Ends")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("ExitFee")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("StatementId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Utility")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StatementId");
+
+                    b.ToTable("StatementTariffs", (string)null);
+                });
+
             modelBuilder.Entity("GreenHedges.HomeServer.Utilities.Models.StatementUpload", b =>
                 {
                     b.Property<int>("Id")
@@ -412,6 +469,106 @@ namespace GreenHedges.HomeServer.Utilities.Data.Migrations
                     b.ToTable("StatementUploads");
                 });
 
+            modelBuilder.Entity("GreenHedges.HomeServer.Utilities.Models.StatementVatChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AddedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("AddedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("On")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("StatementId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Utility")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StatementId");
+
+                    b.ToTable("StatementVatChanges");
+                });
+
+            modelBuilder.Entity("GreenHedges.HomeServer.Utilities.Models.StatementVatRate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AddedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("AddedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("StatementId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StatementId");
+
+                    b.ToTable("StatementVatRates");
+                });
+
             modelBuilder.Entity("GreenHedges.HomeServer.Utilities.Models.Reading", b =>
                 {
                     b.HasOne("GreenHedges.HomeServer.Utilities.Models.Meter", "Meter")
@@ -445,6 +602,39 @@ namespace GreenHedges.HomeServer.Utilities.Data.Migrations
                     b.Navigation("Statement");
                 });
 
+            modelBuilder.Entity("GreenHedges.HomeServer.Utilities.Models.StatementTariffEntry", b =>
+                {
+                    b.HasOne("GreenHedges.HomeServer.Utilities.Models.Statement", "Statement")
+                        .WithMany("Tariffs")
+                        .HasForeignKey("StatementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Statement");
+                });
+
+            modelBuilder.Entity("GreenHedges.HomeServer.Utilities.Models.StatementVatChange", b =>
+                {
+                    b.HasOne("GreenHedges.HomeServer.Utilities.Models.Statement", "Statement")
+                        .WithMany("VatChanges")
+                        .HasForeignKey("StatementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Statement");
+                });
+
+            modelBuilder.Entity("GreenHedges.HomeServer.Utilities.Models.StatementVatRate", b =>
+                {
+                    b.HasOne("GreenHedges.HomeServer.Utilities.Models.Statement", "Statement")
+                        .WithMany("VatRates")
+                        .HasForeignKey("StatementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Statement");
+                });
+
             modelBuilder.Entity("GreenHedges.HomeServer.Utilities.Models.Account", b =>
                 {
                     b.Navigation("Statements");
@@ -458,6 +648,12 @@ namespace GreenHedges.HomeServer.Utilities.Data.Migrations
             modelBuilder.Entity("GreenHedges.HomeServer.Utilities.Models.Statement", b =>
                 {
                     b.Navigation("Lines");
+
+                    b.Navigation("Tariffs");
+
+                    b.Navigation("VatChanges");
+
+                    b.Navigation("VatRates");
                 });
 #pragma warning restore 612, 618
         }

@@ -3,7 +3,7 @@
 A web app for my home's electricity, gas and water meter readings, and the bills. Part of
 [GreenHedges.HomeServer](../../README.md); the plan, data model and build order are in [DESIGN.md](DESIGN.md).
 
-**So far** (build step 7): a page each for **Electricity**, **Gas** and **Water**, with a form to add a reading (the
+**So far** (build step 8a): a page each for **Electricity**, **Gas** and **Water**, with a form to add a reading (the
 date and what the meter shows) and the table of readings, latest first, with what the spreadsheet worked out: units
 used since the reading before, the days between them, and units a day (litres a day for water). Readings can be
 edited and deleted. Above the form, a **chart** of units a day at each reading's date, with a trendline (a polynomial
@@ -13,7 +13,7 @@ is trending, say). Click a month in the legend to hide or show it. A month is wo
 its 1st to the reading closest to the next month's 1st, so it needs a reading within 10 days of each; a month's line
 skips the years without. The **dashboard** shows each utility's latest reading and daily figure. **Importing** the spreadsheet
 the readings were kept in (below). **Bills:** the energy supplier's statements, imported from their PDFs (below), each
-with its lines. And, as the other web apps, nightly **backups** with encrypted off-site copies and
+with its lines, and the **tariffs** and rates over time worked out from them. And, as the other web apps, nightly **backups** with encrypted off-site copies and
 a daily pull to the Mac, email **alerts** and a **heartbeat** (below). It runs on the home server at
 `https://utilities.<home domain>`: [host setup](../../deploy/utilities/HOST-SETUP.md).
 
@@ -69,6 +69,24 @@ preview shows, for each, before anything is saved:
 
 **Import** saves the statements to import; **Cancel** forgets the upload. Uploading again replaces an upload that
 wasn't imported.
+
+## Tariffs
+
+**Tariffs** in the menu shows, for electricity and gas, what the imported statements say:
+
+- the **tariffs** named on them (name, end date and exit fee) and which statements' periods name each: a tariff's start
+  date isn't printed;
+- the **unit rates**, **standing charges** and **VAT** over time, each from and to a date (hover over a row for the
+  statements it comes from), and gas's **calorific values** (what each period's kWh were worked out with: statements
+  print them rounded);
+- **gaps:** days with no unit rate or standing charge between the first and last, usually a statement that hasn't been
+  imported;
+- **conflicts:** a later statement giving a different rate for the same days (the later one is used).
+
+Nothing here is stored: it's all worked out from the statements, so deleting or importing one changes it. Statements
+imported before the tariffs and VAT were kept show a warning: **Read statements again** reads their PDFs again for
+those, leaving their lines as they are. Entering rates by hand, for a new tariff before its first statement, comes
+next.
 
 ## Running it locally
 

@@ -20,6 +20,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
     public DbSet<Statement> Statements => Set<Statement>();
     public DbSet<StatementLine> StatementLines => Set<StatementLine>();
     public DbSet<StatementUpload> StatementUploads => Set<StatementUpload>();
+    public DbSet<StatementTariffEntry> StatementTariffs => Set<StatementTariffEntry>();
+    public DbSet<StatementVatRate> StatementVatRates => Set<StatementVatRate>();
+    public DbSet<StatementVatChange> StatementVatChanges => Set<StatementVatChange>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -92,6 +95,32 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
             e.Property(l => l.StartRead).HasPrecision(12, 3);
             e.Property(l => l.EndRead).HasPrecision(12, 3);
             e.HasIndex(l => new { l.StatementId, l.Position }).IsUnique();
+        });
+
+        // A statement's header facts: filtered through it and deleted with it.
+        modelBuilder.Entity<StatementTariffEntry>(e =>
+        {
+            e.ToTable("StatementTariffs");
+            e.HasQueryFilter(t => t.Statement!.Account!.UserId == CurrentUserId);
+            e.Property(t => t.Utility).HasConversion<string>().HasMaxLength(30);
+            e.Property(t => t.ExitFee).HasPrecision(10, 2);
+            e.HasOne(t => t.Statement).WithMany(s => s.Tariffs).HasForeignKey(t => t.StatementId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StatementVatRate>(e =>
+        {
+            e.HasQueryFilter(v => v.Statement!.Account!.UserId == CurrentUserId);
+            e.Property(v => v.Rate).HasPrecision(5, 2);
+            e.Property(v => v.Amount).HasPrecision(10, 2);
+            e.HasOne(v => v.Statement).WithMany(s => s.VatRates).HasForeignKey(v => v.StatementId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StatementVatChange>(e =>
+        {
+            e.HasQueryFilter(v => v.Statement!.Account!.UserId == CurrentUserId);
+            e.Property(v => v.Utility).HasConversion<string>().HasMaxLength(30);
+            e.Property(v => v.Rate).HasPrecision(5, 2);
+            e.HasOne(v => v.Statement).WithMany(s => s.VatChanges).HasForeignKey(v => v.StatementId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<StatementUpload>(e =>
