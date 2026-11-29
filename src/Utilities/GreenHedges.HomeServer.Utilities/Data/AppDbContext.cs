@@ -23,6 +23,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
     public DbSet<StatementTariffEntry> StatementTariffs => Set<StatementTariffEntry>();
     public DbSet<StatementVatRate> StatementVatRates => Set<StatementVatRate>();
     public DbSet<StatementVatChange> StatementVatChanges => Set<StatementVatChange>();
+    public DbSet<EnteredRate> EnteredRates => Set<EnteredRate>();
+    public DbSet<EnteredTariff> EnteredTariffs => Set<EnteredTariff>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -121,6 +123,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
             e.Property(v => v.Utility).HasConversion<string>().HasMaxLength(30);
             e.Property(v => v.Rate).HasPrecision(5, 2);
             e.HasOne(v => v.Statement).WithMany(s => s.VatChanges).HasForeignKey(v => v.StatementId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Entered by hand: filtered through their account; an account with any can't be deleted.
+        modelBuilder.Entity<EnteredRate>(e =>
+        {
+            e.HasQueryFilter(r => r.Account!.UserId == CurrentUserId);
+            e.Property(r => r.Utility).HasConversion<string>().HasMaxLength(30);
+            e.Property(r => r.Kind).HasConversion<string>().HasMaxLength(30);
+            e.Property(r => r.Value).HasPrecision(9, 3);
+            e.HasIndex(r => new { r.AccountId, r.Utility, r.Kind, r.From }).IsUnique();
+            e.HasOne(r => r.Account).WithMany().HasForeignKey(r => r.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<EnteredTariff>(e =>
+        {
+            e.HasQueryFilter(t => t.Account!.UserId == CurrentUserId);
+            e.Property(t => t.Utility).HasConversion<string>().HasMaxLength(30);
+            e.Property(t => t.ExitFee).HasPrecision(10, 2);
+            e.HasIndex(t => new { t.AccountId, t.Utility, t.StartsOn });
+            e.HasOne(t => t.Account).WithMany().HasForeignKey(t => t.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<StatementUpload>(e =>

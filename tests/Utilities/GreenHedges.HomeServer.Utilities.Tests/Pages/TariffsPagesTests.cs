@@ -50,12 +50,12 @@ public class TariffsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         Assert.Contains("Worked out from 1 statement", page.Text);
         var gas = Card(page, UtilityType.Gas);
         Assert.Contains("The statements cover 5 Mar 2030 to 4 Apr 2030.", gas);
-        Assert.Equal(["Example Fixed v1 5 Mar 2030 to 4 Apr 2030 (1 statement) 31 Dec 2030 £75.00"], Rows(page, UtilityType.Gas, "tariffs"));
+        Assert.Equal(["Example Fixed v1 On statements covering 5 Mar 2030 to 4 Apr 2030 (1 statement) 31 Dec 2030 £75.00"], Rows(page, UtilityType.Gas, "tariffs"));
         Assert.Equal(["5 Mar 2030 3 Apr 2030 4.321"], Rows(page, UtilityType.Gas, "unit-rates"));        // read to read
         Assert.Equal(["6 Mar 2030 4 Apr 2030 25.123"], Rows(page, UtilityType.Gas, "standing-charges"));  // both ends
         Assert.Equal(["5 Mar 2030 now 5"], Rows(page, UtilityType.Gas, "vat"));
         Assert.Equal(["5 Mar 2030 3 Apr 2030 39.397"], Rows(page, UtilityType.Gas, "calorific-values"));
-        Assert.Equal(["Example Fixed v2 5 Mar 2030 to 4 Apr 2030 (1 statement) 30 Nov 2030 £60.00"], Rows(page, UtilityType.Electricity, "tariffs"));
+        Assert.Equal(["Example Fixed v2 On statements covering 5 Mar 2030 to 4 Apr 2030 (1 statement) 30 Nov 2030 £60.00"], Rows(page, UtilityType.Electricity, "tariffs"));
         Assert.Equal(["5 Mar 2030 3 Apr 2030 20.5"], Rows(page, UtilityType.Electricity, "unit-rates"));
         Assert.DoesNotContain("data-gap", page.Html);
         Assert.DoesNotContain("data-without-headers", page.Html);
@@ -123,5 +123,149 @@ public class TariffsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         var page = await app.ClientFor(NewUser()).GetAsync("/Tariffs");
 
         Assert.Contains("No statements yet", page.Text);
+    }
+
+    private static async Task<PageResponse> AddRateAsync(PageClient client, UtilityType utility, string kind, string from, string value) =>
+        await client.PostFormAsync("/Tariffs?handler=AddRate", await client.GetAsync("/Tariffs"),
+            new() { ["NewRate.Utility"] = utility.ToString(), ["NewRate.Kind"] = kind, ["NewRate.From"] = from, ["NewRate.Value"] = value });
+
+    private static async Task<PageResponse> AddTariffAsync(PageClient client, UtilityType utility, string name, string starts, string ends = "", string fee = "") =>
+        await client.PostFormAsync("/Tariffs?handler=AddTariff", await client.GetAsync("/Tariffs"),
+            new() { ["NewTariff.Utility"] = utility.ToString(), ["NewTariff.Name"] = name, ["NewTariff.StartsOn"] = starts, ["NewTariff.EndsOn"] = ends, ["NewTariff.ExitFee"] = fee });
+
+    /// <summary>The made-up March statement, and May's with April missing.</summary>
+    private async Task<PageClient> MarchAndMayAsync()
+    {
+        var client = app.ClientFor(UserId);
+        var may = Pdf(Dated(Statement2024(), "5 Jun 2030", "5 May 2030 - 4 Jun 2030").Select(l => l
+            .Replace(" Mar 30", " May 30").Replace(" Apr 30", " Jun 30")).ToList());
+        await ImportAsync(client, ("march.pdf", Pdf(Statement2024())), ("may.pdf", may));
+        return client;
+    }
+
+    [DatabaseFact]
+    public async Task An_entered_rate_fills_days_no_statement_covers()
+    {
+        var client = await MarchAndMayAsync();
+
+        var added = await AddRateAsync(client, UtilityType.Gas, "UnitRate", "2030-04-04", "4.5");
+
+        Assert.Equal((HttpStatusCode.Redirect, "/Tariffs"), (added.Status, added.Location));
+        var page = await client.GetAsync("/Tariffs");
+        Assert.Contains("Added the gas unit rate from 4 Apr 2030.", page.Text);
+        Assert.Equal(["5 Mar 2030 3 Apr 2030 4.321", "4 Apr 2030 4 May 2030 4.5 Entered", "5 May 2030 3 Jun 2030 4.321"],
+            Rows(page, UtilityType.Gas, "unit-rates"));
+        var gas = Card(page, UtilityType.Gas);
+        Assert.Contains("Unit rate of 4.5p from 4 Apr 2030: used for 31 days.", gas);
+        Assert.DoesNotContain("No unit rate", gas);
+        Assert.Contains("No standing charge for 5 Apr 2030 to 5 May 2030", gas);
+        await using var db = Db();
+        Assert.Equal((UtilityType.Gas, RateKind.UnitRate, new DateOnly(2030, 4, 4), 4.5m),
+            await db.EnteredRates.Select(r => ValueTuple.Create(r.Utility, r.Kind, r.From, r.Value)).SingleAsync());
+    }
+
+    [DatabaseFact]
+    public async Task An_entered_rate_a_statement_covers_isnt_used_and_a_different_one_is_shown()
+    {
+        var client = app.ClientFor(UserId);
+        await ImportAsync(client, ("march.pdf", Pdf(Statement2024())));
+
+        await AddRateAsync(client, UtilityType.Electricity, "StandingCharge", "2030-03-20", "52");
+
+        var electricity = Card(await client.GetAsync("/Tariffs"), UtilityType.Electricity);
+        Assert.Contains("Standing charge of 52p from 20 Mar 2030: not used, as statements cover its days.", electricity);
+        Assert.Contains("For 20 Mar 2030 to 4 Apr 2030 a statement says 50p, which is used.", electricity);
+    }
+
+    [DatabaseFact]
+    public async Task A_rate_is_checked_before_its_added()
+    {
+        var client = app.ClientFor(UserId);
+        await ImportAsync(client, ("march.pdf", Pdf(Statement2024())));
+        await AddRateAsync(client, UtilityType.Gas, "UnitRate", "2030-04-04", "4.5");
+
+        Assert.Contains("There's already an entered gas unit rate from that date: edit that one instead.",
+            (await AddRateAsync(client, UtilityType.Gas, "UnitRate", "2030-04-04", "4.6")).Errors);
+        Assert.Contains("The VAT rate must be between 0 and 100 %.", (await AddRateAsync(client, UtilityType.Gas, "Vat", "2030-04-04", "120")).Errors);
+        Assert.Contains("Enter the date it applies from.", (await AddRateAsync(client, UtilityType.Gas, "UnitRate", "", "4.5")).Errors);
+        Assert.Contains("Rates are only for electricity and gas.", (await AddRateAsync(client, UtilityType.Water, "UnitRate", "2030-04-04", "4.5")).Errors);
+        await using var db = Db();
+        Assert.Equal(1, await db.EnteredRates.CountAsync());
+    }
+
+    [DatabaseFact]
+    public async Task Rates_cant_be_entered_before_a_statement_has_made_the_account()
+    {
+        var client = app.ClientFor(UserId);
+        var page = await client.GetAsync("/Tariffs");
+        Assert.DoesNotContain("data-add-rate", page.Html);
+
+        var refused = await client.PostFormAsync("/Tariffs?handler=AddRate", page,
+            new() { ["NewRate.Utility"] = "Gas", ["NewRate.Kind"] = "UnitRate", ["NewRate.From"] = "2030-04-04", ["NewRate.Value"] = "4.5" });
+
+        Assert.Contains("Import a statement first", refused.Errors);
+    }
+
+    [DatabaseFact]
+    public async Task An_entered_rate_can_be_edited_and_deleted()
+    {
+        var client = await MarchAndMayAsync();
+        await AddRateAsync(client, UtilityType.Gas, "UnitRate", "2030-04-04", "4.5");
+        int id;
+        await using (var db = Db()) id = await db.EnteredRates.Select(r => r.Id).SingleAsync();
+
+        var edit = await client.GetAsync($"/Tariffs/Rates/{id}");
+        Assert.Contains("Edit gas unit rate", edit.Text);
+        var saved = await client.PostFormAsync($"/Tariffs/Rates/{id}", edit, new() { ["Rate.Value"] = "4.75" });
+        Assert.Equal((HttpStatusCode.Redirect, "/Tariffs"), (saved.Status, saved.Location));
+        Assert.Contains("4 Apr 2030 4 May 2030 4.75 Entered", Rows(await client.GetAsync("/Tariffs"), UtilityType.Gas, "unit-rates"));
+
+        var deleted = await client.PostFormAsync($"/Tariffs/Rates/{id}?handler=Delete", await client.GetAsync($"/Tariffs/Rates/{id}"));
+        Assert.Equal((HttpStatusCode.Redirect, "/Tariffs"), (deleted.Status, deleted.Location));
+        await using var check = Db();
+        Assert.False(await check.EnteredRates.AnyAsync());
+    }
+
+    [DatabaseFact]
+    public async Task A_tariff_can_be_entered_edited_and_deleted()
+    {
+        var client = app.ClientFor(UserId);
+        await ImportAsync(client, ("march.pdf", Pdf(Statement2024())));
+
+        Assert.Contains("It can't end before it starts.", (await AddTariffAsync(client, UtilityType.Electricity, "Example Tracker", "2030-04-05", "2030-04-01")).Errors);
+        var added = await AddTariffAsync(client, UtilityType.Electricity, " Example Tracker ", "2030-04-05", "2031-04-04", "75");
+        Assert.Equal((HttpStatusCode.Redirect, "/Tariffs"), (added.Status, added.Location));
+        var page = await client.GetAsync("/Tariffs");
+        Assert.Contains("Example Tracker Entered From 5 Apr 2030 4 Apr 2031 £75.00", Rows(page, UtilityType.Electricity, "tariffs"));
+
+        int id;
+        await using (var db = Db()) id = await db.EnteredTariffs.Select(t => t.Id).SingleAsync();
+        await client.PostFormAsync($"/Tariffs/Tariff/{id}", await client.GetAsync($"/Tariffs/Tariff/{id}"), new() { ["Tariff.ExitFee"] = "" });
+        Assert.Contains("Example Tracker Entered From 5 Apr 2030 4 Apr 2031", Rows(await client.GetAsync("/Tariffs"), UtilityType.Electricity, "tariffs"));
+
+        await client.PostFormAsync($"/Tariffs/Tariff/{id}?handler=Delete", await client.GetAsync($"/Tariffs/Tariff/{id}"));
+        await using var check = Db();
+        Assert.False(await check.EnteredTariffs.AnyAsync());
+    }
+
+    [DatabaseFact]
+    public async Task Another_users_entered_rates_and_tariffs_cant_be_seen_or_changed()
+    {
+        var client = await MarchAndMayAsync();
+        await AddRateAsync(client, UtilityType.Gas, "UnitRate", "2030-04-04", "4.5");
+        await AddTariffAsync(client, UtilityType.Gas, "Example", "2030-04-04");
+        int rateId, tariffId;
+        await using (var db = Db())
+            (rateId, tariffId) = (await db.EnteredRates.Select(r => r.Id).SingleAsync(), await db.EnteredTariffs.Select(t => t.Id).SingleAsync());
+        var other = app.ClientFor(NewUser());
+
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/Tariffs/Rates/{rateId}")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/Tariffs/Tariff/{tariffId}")).Status);
+        var anyForm = await other.GetAsync("/Tariffs");
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostFormAsync($"/Tariffs/Rates/{rateId}?handler=Delete", anyForm)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostFormAsync($"/Tariffs/Tariff/{tariffId}?handler=Delete", anyForm)).Status);
+
+        await using var check = Db();
+        Assert.Equal((1, 1), (await check.EnteredRates.CountAsync(), await check.EnteredTariffs.CountAsync()));
     }
 }

@@ -8,10 +8,14 @@ namespace GreenHedges.HomeServer.Utilities.Services.Bills;
 /// <summary>The rates over time, worked out from the imported statements (<see cref="TariffHistory"/>).</summary>
 /// <param name="Statements">How many statements they come from.</param>
 /// <param name="WithoutHeaders">Statements imported before their tariffs and VAT were kept: read them again for those.</param>
-public sealed record TariffRatesView(List<UtilityRates> Utilities, int Statements, int WithoutHeaders);
+/// <param name="HasAccount">Whether there's an account to enter rates for (made by the first import).</param>
+public sealed record TariffRatesView(List<UtilityRates> Utilities, int Statements, int WithoutHeaders, bool HasAccount);
 
-/// <summary>Loads the imported statements as they were read (never their PDFs) and works out the rates from them.</summary>
-public class TariffRates(AppDbContext db)
+/// <summary>
+/// Loads the imported statements as they were read (never their PDFs) and the rates and tariffs entered by hand, and
+/// works out the rates from them, up to today.
+/// </summary>
+public class TariffRates(AppDbContext db, TimeProvider time)
 {
     public async Task<TariffRatesView> LoadAsync()
     {
@@ -31,6 +35,13 @@ public class TariffRates(AppDbContext db)
         var contents = statements.Select(s => new StatementContents(s.Supplier, s.StatementDate, s.CoveringFrom, s.CoveringTo,
             s.Tariffs, s.Lines, new Dictionary<UtilityType, decimal>(), s.Vat, s.VatChanges)).ToList();
 
-        return new TariffRatesView(TariffHistory.Work(contents), statements.Count, statements.Count(s => s.Vat.Count == 0));
+        var enteredRates = await db.EnteredRates
+            .Select(r => new EnteredRateInfo(r.Id, r.Utility, r.Kind, r.From, r.Value)).ToListAsync();
+        var enteredTariffs = await db.EnteredTariffs
+            .Select(t => new EnteredTariffInfo(t.Id, t.Utility, t.Name, t.StartsOn, t.EndsOn, t.ExitFee)).ToListAsync();
+        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+
+        return new TariffRatesView(TariffHistory.Work(contents, today, enteredRates, enteredTariffs), statements.Count,
+            statements.Count(s => s.Vat.Count == 0), await db.Accounts.AnyAsync());
     }
 }

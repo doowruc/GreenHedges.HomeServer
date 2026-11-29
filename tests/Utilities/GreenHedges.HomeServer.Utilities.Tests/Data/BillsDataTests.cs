@@ -112,6 +112,31 @@ public class BillsDataTests : DatabaseTest
     }
 
     [DatabaseFact]
+    public async Task Entered_rates_and_tariffs_are_the_users_one_rate_per_kind_and_date_and_keep_their_account()
+    {
+        int accountId;
+        await using (var db = Db())
+        {
+            accountId = (await AddAccountAsync(db)).Id;
+            db.EnteredRates.Add(new EnteredRate { AccountId = accountId, Utility = UtilityType.Gas, Kind = RateKind.UnitRate, From = From, Value = 4.567m });
+            db.EnteredTariffs.Add(new EnteredTariff { AccountId = accountId, Utility = UtilityType.Gas, Name = "Example", StartsOn = From, ExitFee = 75m });
+            await db.SaveChangesAsync();
+        }
+
+        await using (var other = TestDatabase.As(NewUser()))
+        {
+            Assert.False(await other.EnteredRates.AnyAsync());
+            Assert.False(await other.EnteredTariffs.AnyAsync());
+        }
+
+        await using var check = Db();
+        Assert.Equal(4.567m, await check.EnteredRates.Select(r => r.Value).SingleAsync());
+        await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => check.Accounts.Where(a => a.Id == accountId).ExecuteDeleteAsync());
+        check.EnteredRates.Add(new EnteredRate { AccountId = accountId, Utility = UtilityType.Gas, Kind = RateKind.UnitRate, From = From, Value = 5m });
+        await Assert.ThrowsAsync<DbUpdateException>(() => check.SaveChangesAsync());
+    }
+
+    [DatabaseFact]
     public async Task Lines_keep_their_kinds_utilities_and_figures()
     {
         await using (var db = Db()) await AddAccountAsync(db, NewStatement());
