@@ -12,9 +12,10 @@ namespace GreenHedges.HomeServer.Utilities.Services.Bills;
 /// header gives (VAT, a tariff, or water's waste water share), as a water statement has no VAT or tariff.
 /// </param>
 /// <param name="HasAccount">Whether there's an account to enter rates for (made by the first import).</param>
+/// <param name="Suppliers">The suppliers there are accounts with: a utility's rates can be entered once its supplier's is.</param>
 /// <param name="Contents">The statements as they were read, for working out costs.</param>
 public sealed record TariffRatesView(List<UtilityRates> Utilities, int Statements, int WithoutHeaders, bool HasAccount,
-    List<StatementContents> Contents);
+    List<StatementContents> Contents, IReadOnlyList<Supplier>? Suppliers = null);
 
 /// <summary>
 /// Loads the imported statements as they were read (never their PDFs) and the rates and tariffs entered by hand, and
@@ -41,12 +42,13 @@ public class TariffRates(AppDbContext db, TimeProvider time)
             s.Tariffs, s.Lines, new Dictionary<UtilityType, decimal>(), s.Vat, s.VatChanges, ReturnToSewer: s.ReturnToSewer)).ToList();
 
         var enteredRates = await db.EnteredRates
-            .Select(r => new EnteredRateInfo(r.Id, r.Utility, r.Kind, r.From, r.Value)).ToListAsync();
+            .Select(r => new EnteredRateInfo(r.Id, r.Utility, r.Kind, r.From, r.Value, r.Service)).ToListAsync();
         var enteredTariffs = await db.EnteredTariffs
             .Select(t => new EnteredTariffInfo(t.Id, t.Utility, t.Name, t.StartsOn, t.EndsOn, t.ExitFee)).ToListAsync();
         var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var suppliers = await db.Accounts.Select(a => a.Supplier).ToListAsync();
 
         return new TariffRatesView(TariffHistory.Work(contents, today, enteredRates, enteredTariffs), statements.Count,
-            statements.Count(s => s.Vat.Count == 0 && s.Tariffs.Count == 0 && s.ReturnToSewer is null), await db.Accounts.AnyAsync(), contents);
+            statements.Count(s => s.Vat.Count == 0 && s.Tariffs.Count == 0 && s.ReturnToSewer is null), suppliers.Count > 0, contents, suppliers);
     }
 }

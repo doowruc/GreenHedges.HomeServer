@@ -1,6 +1,7 @@
 using GreenHedges.HomeServer.Utilities.Models;
 using GreenHedges.HomeServer.Utilities.Services.Bills;
 using GreenHedges.HomeServer.Utilities.Services.Statements;
+using GreenHedges.HomeServer.Utilities.Tests.Infrastructure;
 
 namespace GreenHedges.HomeServer.Utilities.Tests.Unit;
 
@@ -108,13 +109,16 @@ public class TariffHistoryTests
     }
 
     [Fact]
-    public void A_statement_with_one_vat_rate_sets_it_for_both_fuels_from_its_start()
+    public void A_statement_with_one_vat_rate_sets_it_from_its_start_for_the_fuels_it_charges()
     {
         var statements = new[] { March(), April() with { Vat = [new(20m, 1m)] } };
 
         Assert.Equal([new RatePeriod(D(3, 1), D(3, 31), 5m, D(4, 2), D(4, 2)), new RatePeriod(D(4, 1), null, 20m, D(5, 2), D(5, 2))],
             For(E, statements).Vat);
-        Assert.Equal(For(E, statements).Vat, For(G, statements).Vat);
+        Assert.Empty(For(G, statements).Vat);   // they only charge electricity
+
+        var dual = March() with { Charges = [.. March().Charges, Energy(G, D(3, 1), D(4, 1), 5m)] };
+        Assert.Equal(For(E, dual).Vat, For(G, dual).Vat);
     }
 
     [Fact]
@@ -123,11 +127,14 @@ public class TariffHistoryTests
         var change = March() with { Vat = [new(0m, 0m), new(5m, 1m)], VatChanges = [new VatChange(E, D(3, 20), 0m)] };
         var after = April() with { Vat = [new(0m, 0m), new(5m, 1m)] };   // electricity at 0%, gas at 5%: which isn't said
 
-        Assert.Equal([(D(3, 20), (DateOnly?)null, 0m)], For(E, Statement(D(3, 1), D(2, 1), D(3, 1), []), change, after).Vat
+        // February's charges both fuels at 5%.
+        var february = Statement(D(3, 1), D(2, 1), D(3, 1), [Energy(E, D(2, 1), D(3, 1), 20m), Energy(G, D(2, 1), D(3, 1), 5m)]);
+
+        Assert.Equal([(D(3, 20), (DateOnly?)null, 0m)], For(E, february, change, after).Vat
             .Skip(1).Select(p => (p.From, p.To, p.Value)));
-        Assert.Equal([(D(2, 1), D(3, 19), 5m)], For(E, Statement(D(3, 1), D(2, 1), D(3, 1), []), change, after).Vat
+        Assert.Equal([(D(2, 1), D(3, 19), 5m)], For(E, february, change, after).Vat
             .Take(1).Select(p => (p.From, p.To!.Value, p.Value)));
-        Assert.Equal([(D(2, 1), (DateOnly?)null, 5m)], For(G, Statement(D(3, 1), D(2, 1), D(3, 1), []), change, after).Vat
+        Assert.Equal([(D(2, 1), (DateOnly?)null, 5m)], For(G, february, change, after).Vat
             .Select(p => (p.From, p.To, p.Value)));
     }
 
@@ -243,5 +250,93 @@ public class TariffHistoryTests
         var rates = With(E, D(3, 20), [Entered(1, RateKind.UnitRate, D(5, 1), 22m)], March());
 
         Assert.Equal(new RatePeriod(D(5, 1), null, 22m, null, null, 1), rates.UnitRates[^1]);
+    }
+
+    // Water: the made-up statement (TestWaterStatement), read: usage 2 November 2030 to 2 May 2031 split at 31 March,
+    // standing charges for 1 April to 30 September 2031, waste water 92.5%.
+    private static StatementContents WaterStatement() => new SouthEastWaterStatementParser().Parse(TestWaterStatement.AprilSpanning()).Statement!;
+
+    private static UtilityRates Water(ChargeService service, DateOnly today, EnteredRateInfo[]? entered = null, params StatementContents[] statements) =>
+        TariffHistory.Work(statements, today, entered).Single(r => r.Utility == UtilityType.Water && r.Service == service);
+
+    private static DateOnly Y(int year, int month, int day) => new(year, month, day);
+
+    [Fact]
+    public void Water_has_a_set_of_rates_for_each_service_and_energy_one()
+    {
+        var rates = TariffHistory.Work([WaterStatement()], EarlyToday);
+
+        Assert.Equal([(UtilityType.Electricity, (ChargeService?)null), (UtilityType.Gas, null), (UtilityType.Water, ChargeService.TapWater), (UtilityType.Water, ChargeService.WasteWater)],
+            rates.Select(r => (r.Utility, r.Service)));
+        Assert.Equal(["Water: tap water", "Water: waste water"], rates.Skip(2).Select(r => r.Title));
+    }
+
+    [Fact]
+    public void Waters_rates_carry_on_to_the_end_of_the_charging_year_after_its_last_statement()
+    {
+        var tap = Water(ChargeService.TapWater, EarlyToday, null, WaterStatement());
+
+        Assert.Equal(
+        [
+            (Y(2030, 11, 2), (DateOnly?)Y(2031, 3, 31), 229.48m, false),
+            (Y(2031, 4, 1), Y(2031, 5, 1), 265m, false),
+            (Y(2031, 5, 2), Y(2032, 3, 31), 265m, true)
+        ], tap.UnitRates.Select(p => (p.From, p.To, p.Value, p.Carried)));
+        // The standing charge, billed to 30 September, carries on for the other half: the same six months' amount over its days.
+        Assert.Equal([(Y(2031, 4, 1), (DateOnly?)Y(2031, 9, 30), 16.393m, false), (Y(2031, 10, 1), Y(2032, 3, 31), 16.393m, true)],
+            tap.StandingCharges.Select(p => (p.From, p.To, p.Value, p.Carried)));
+    }
+
+    [Fact]
+    public void A_carried_standing_charge_is_the_same_six_months_amount_over_the_next_halfs_days()
+    {
+        // £30.00 for 1 April to 30 September 2030 (183 days); 1 October 2030 to 31 March 2031 has 182.
+        var water = new StatementContents(Supplier.SouthEastWater, Y(2030, 5, 10), Y(2030, 4, 1), Y(2030, 5, 1), [],
+            [new StatementCharge(UtilityType.Water, ChargeKind.StandingCharge, "Standing charge", Y(2030, 4, 1), Y(2030, 9, 30), 30m,
+                Days: 183, StandingCharge: 16.393m, Service: ChargeService.TapWater)],
+            new Dictionary<UtilityType, decimal>(), [], []);
+
+        Assert.Equal(16.484m, Water(ChargeService.TapWater, EarlyToday, null, water).StandingCharges[^1].Value);
+    }
+
+    [Fact]
+    public void An_entered_water_rate_wins_over_a_carried_one()
+    {
+        var tap = Water(ChargeService.TapWater, EarlyToday, [new EnteredRateInfo(1, UtilityType.Water, RateKind.UnitRate, Y(2032, 1, 1), 270m, ChargeService.TapWater)],
+            WaterStatement());
+
+        Assert.Equal([(Y(2031, 5, 2), (DateOnly?)Y(2031, 12, 31), 265m, true, false), (Y(2032, 1, 1), null, 270m, false, true)],
+            tap.UnitRates.Skip(2).Select(p => (p.From, p.To, p.Value, p.Carried, p.Entered)));
+    }
+
+    [Fact]
+    public void An_entered_water_standing_charge_is_a_years_amount_used_as_each_halfs_daily_share()
+    {
+        var rate = new EnteredRateInfo(1, UtilityType.Water, RateKind.StandingCharge, Y(2030, 1, 1), 60m, ChargeService.TapWater);
+
+        Assert.Equal(16.393m, TariffHistory.HalfYearShare(rate, Y(2031, 6, 1)));    // £30 over 183 days
+        Assert.Equal(16.484m, TariffHistory.HalfYearShare(rate, Y(2031, 1, 1)));    // £30 over 182 (October 2030 to March 2031)
+        Assert.Equal(16.393m, TariffHistory.HalfYearShare(rate, Y(2032, 1, 1)));    // a leap year's: 183
+        // The same as the statement's for its half, so no difference.
+        Assert.Empty(Water(ChargeService.TapWater, EarlyToday, [rate with { From = Y(2031, 4, 1) }], WaterStatement()).EnteredRates.Single().Differences);
+    }
+
+    [Fact]
+    public void Water_has_no_vat_and_its_statements_dont_set_energys_or_energys_waters()
+    {
+        var both = new[] { WaterStatement(), March() };
+
+        Assert.Equal([(Y(2030, 11, 2), (DateOnly?)null, 0m)], Water(ChargeService.TapWater, EarlyToday, null, both).Vat.Select(p => (p.From, p.To, p.Value)));
+        Assert.Equal([5m], For(E, both).Vat.Select(p => p.Value));
+    }
+
+    [Fact]
+    public void Waste_water_carries_the_share_of_the_water_used_its_charged_on()
+    {
+        var rates = TariffHistory.Work([WaterStatement()], EarlyToday);
+
+        Assert.Equal([(Y(2030, 11, 2), (DateOnly?)Y(2031, 5, 1), 92.5m)],
+            rates.Single(r => r.Service == ChargeService.WasteWater).ReturnToSewer!.Select(p => (p.From, p.To, p.Value)));
+        Assert.Null(rates.Single(r => r.Service == ChargeService.TapWater).ReturnToSewer);
     }
 }

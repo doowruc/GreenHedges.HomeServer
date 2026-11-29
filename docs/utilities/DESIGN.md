@@ -362,7 +362,7 @@ share of tap water's (to 0.01 m³).
 
 One branch and PR each:
 
-**Progress:** steps 1 (PR #104), 2 (PR #106), 3 (PR #107), 4 (PR #108) and 5 (PR #109) done, and it's deployed; 6 (PR #168) and 7 (PR #169) and 8a (PR #170) and 8b (PR #171) and 9 (PR #172) done: the bills plan is complete. Water: 10 (PR #175) done. Next: 11.
+**Progress:** steps 1 (PR #104), 2 (PR #106), 3 (PR #107), 4 (PR #108) and 5 (PR #109) done, and it's deployed; 6 (PR #168) and 7 (PR #169) and 8a (PR #170) and 8b (PR #171) and 9 (PR #172) done: the bills plan is complete. Water: 10 (PR #175) and 11 (PR #177) done. Later: the water statements' older layouts.
 
 1. **Skeleton.** The project on `Common.Web` (sign-in, `/health`, backups, alerts, heartbeat and telemetry, all off
    until configured), the data model and first migration, a dashboard with each utility's latest reading, the test

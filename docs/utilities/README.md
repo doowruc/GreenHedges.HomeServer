@@ -76,7 +76,8 @@ wasn't imported.
 
 ## Tariffs
 
-**Tariffs** in the menu shows, for electricity and gas, what the imported statements say:
+**Tariffs** in the menu shows, for electricity, gas and water (a card for each of its services: tap water and waste
+water), what the imported statements say:
 
 - the **tariffs** named on them (name, end date and exit fee) and which statements' periods name each: a tariff's start
   date isn't printed;
@@ -91,6 +92,10 @@ Nothing from the statements is stored: it's all worked out from them, so deletin
 Statements imported before the tariffs and VAT were kept show a warning: **Read statements again** reads their PDFs
 again for those, leaving their lines as they are.
 
+Water's prices change each 1 April, so after its last statement its unit rates and standing charges **carry on to 31
+March** (marked *Carried on*): the cost since its last statement needs nothing entered until April. Waste water's
+card shows the share of the water used it's charged on (92.5%, as the statements say).
+
 ### Entering rates by hand
 
 For a new tariff, before its first statement arrives: **Enter a rate or tariff by hand** on a utility's card (it's
@@ -101,11 +106,13 @@ its name, start, and if you know them, its end and exit fee.
 Statements always win: an entered rate is only used on days no statement covers, and the list of entered rates says
 on how many days each is used, and where a statement says something different. So when the new tariff's first
 statement is imported, it takes over. Edit or delete an entered rate or tariff with its pencil. You need to have
-imported a statement first (rates belong to its account).
+imported a statement first (rates belong to its account). A water rate is for one service; its standing charge is
+entered as the year's amount, which the app shares out over each half-year's days as the bills do; it has no VAT.
 
 ## Costs
 
-The **Electricity** and **Gas** pages have a **Costs** section, all including VAT:
+The **Electricity**, **Gas** and **Water** pages have a **Costs** section, once statements charge it, all including
+VAT (water has none; its units are m³):
 
 - **Since the last statement:** your readings at the rates, from the day after the last statement's energy up to your
   latest reading. If a day has no rate yet (a new tariff before its first statement), it says from when: enter one on

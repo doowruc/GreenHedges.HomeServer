@@ -75,6 +75,27 @@ public class CostsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
     }
 
     [DatabaseFact]
+    public async Task The_water_page_shows_its_costs_in_m3_with_no_vat()
+    {
+        var client = app.ClientFor(UserId);
+        // The made-up water statement's reads: 1000 on 2 November 2030, 1060 on 2 May 2031.
+        await using (var db = Db())
+            await TestData.AddMeterAsync(db, UtilityType.Water, readings: [(new DateOnly(2030, 11, 2), 1000m), (new DateOnly(2031, 5, 2), 1060m)]);
+        await client.PostFilesAsync("/Bills/Import?handler=Upload", await client.GetAsync("/Bills/Import"), "uploads",
+            [("water.pdf", TestWaterStatement.Pdf(TestWaterStatement.AprilSpanning()))]);
+        await client.PostFormAsync("/Bills/Import?handler=Import", await client.GetAsync("/Bills/Import"));
+
+        var page = await client.GetAsync("/Water");
+
+        Assert.Contains("data-costs", page.Html);
+        Assert.Contains("Water has no VAT.", Squash(page.Html));
+        Assert.Contains("<th class=\"text-end\">m³</th>", page.Text);   // decoded: the ³ is an HTML entity
+        // Only April has standing charges (the statement's are for 1 April on), so only April is calculated and compared.
+        var april = MonthRows(page).Single(r => r.StartsWith("Apr 2031"));
+        Assert.Matches(@"^Apr 2031 10 £\d+\.\d\d £\d+\.\d\d (−?£0\.0[0-2])$", april);
+    }
+
+    [DatabaseFact]
     public async Task Without_statements_or_for_water_theres_no_costs_section()
     {
         var client = app.ClientFor(UserId);

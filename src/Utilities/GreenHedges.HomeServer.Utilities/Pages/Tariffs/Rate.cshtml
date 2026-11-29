@@ -2,9 +2,9 @@
 @using GreenHedges.HomeServer.Utilities.Pages.Tariffs
 @model GreenHedges.HomeServer.Utilities.Pages.Tariffs.RateModel
 @{
-    var name = $"{Model.Rate.Utility.ToString().ToLowerInvariant()} {RateRules.Name(Model.Rate.Kind)}";
+    var name = RateRules.Describe(Model.Rate.Utility, Model.Rate.Service, Model.Rate.Kind);
     ViewData["Title"] = $"Edit {name}";
-    var unit = RateRules.Limits(Model.Rate.Kind).Unit;
+    var unit = RateRules.Limits(Model.Rate.Kind, Model.Rate.Utility).Unit;
 }
 
 <h1 class="h3 mb-1">Edit @name</h1>

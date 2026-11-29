@@ -176,4 +176,25 @@ public class UtilityCostsTests
         Assert.Null(Work(E, [Reading(D(5, 1), 300m, 30)], [April()]).Since);
         Assert.Null(Work(E, [Reading(D(5, 1), 300m, 30)], []).Since);
     }
+
+    [Fact]
+    public void A_water_day_costs_its_m3_at_tap_waters_rate_and_waste_waters_on_its_share_plus_both_standing_charges()
+    {
+        // April: 30 m³ read 1 April to 1 May at 200p (tap) and 300p on 90% (waste); standing charges 10p and 20p a day.
+        StatementCharge Line(ChargeService service, ChargeKind kind, decimal amount, decimal? units = null, decimal? rate = null, int? days = null, decimal? perDay = null) =>
+            new(UtilityType.Water, kind, kind.ToString(), D(4, 1), kind == ChargeKind.Usage ? D(5, 1) : D(4, 30), amount,
+                Units: units, UnitRate: rate, Days: days, StandingCharge: perDay, Service: service);
+        var april = new StatementContents(Supplier.SouthEastWater, D(5, 2), D(4, 1), D(5, 1), [],
+            [
+                Line(ChargeService.TapWater, ChargeKind.Usage, 60m, 30m, 200m), Line(ChargeService.TapWater, ChargeKind.StandingCharge, 3m, days: 30, perDay: 10m),
+                Line(ChargeService.WasteWater, ChargeKind.Usage, 81m, 27m, 300m), Line(ChargeService.WasteWater, ChargeKind.StandingCharge, 6m, days: 30, perDay: 20m)
+            ],
+            new Dictionary<UtilityType, decimal>(), [], [], ReturnToSewer: 90m);
+        var rates = TariffHistory.Work([april], Today).Where(r => r.Utility == UtilityType.Water).ToList();
+
+        var month = UtilityCosts.Work(UtilityType.Water, [Reading(D(5, 1), 30m, 30)], [april], rates).Months.Single();
+
+        // A day: 1 m³ × (200p + 90% × 300p) + 10p + 20p = 500p; no VAT.
+        Assert.Equal((150m, 150m, 0m, 30m), (month.Billed!.Value, month.Calculated!.Value, month.Difference!.Value, month.Units));
+    }
 }

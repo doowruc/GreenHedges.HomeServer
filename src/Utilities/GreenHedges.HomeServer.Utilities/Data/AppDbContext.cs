@@ -134,7 +134,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
             e.Property(r => r.Utility).HasConversion<string>().HasMaxLength(30);
             e.Property(r => r.Kind).HasConversion<string>().HasMaxLength(30);
             e.Property(r => r.Value).HasPrecision(9, 3);
-            e.HasIndex(r => new { r.AccountId, r.Utility, r.Kind, r.From }).IsUnique();
+            e.Property(r => r.Service).HasConversion<string>().HasMaxLength(30);
+            // No filter: SQL Server would otherwise leave out rows with no service (energy's) and not keep them unique.
+            e.HasIndex(r => new { r.AccountId, r.Utility, r.Service, r.Kind, r.From }).IsUnique().HasFilter(null);
             e.HasOne(r => r.Account).WithMany().HasForeignKey(r => r.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
 

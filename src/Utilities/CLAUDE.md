@@ -161,20 +161,28 @@ GreenHedges.HomeServer.Utilities/
 - **Rates are worked out, never stored** (`TariffHistory`; the rules are in the design notes, "Tariffs"): unit rates
   read to read and standing charges both ends, from energy and standing charge lines (not cancellations); the later
   statement wins where they overlap (a different unit rate or standing charge is a conflict, a calorific value isn't);
-  VAT per fuel from single-rate statements and "VAT rate changed" lines; gaps per kind. Checked against the real
-  statements: their VAT works out to the penny.
-- **Entered rates and tariffs** (`EnteredRate`, `EnteredTariff`) belong to the energy account (filtered through it; it
-  can't be deleted while it has any), so they need a statement imported first. An entered rate fills the days no
+  VAT per fuel from single-rate statements (for the fuels they charge) and "VAT rate changed" lines; gaps per kind.
+  Checked against the real statements: their VAT works out to the penny. **Water** has a `UtilityRates` per service
+  (`Service`, `Title`; energy one with none), no VAT (0%), waste water's share as periods (`ReturnToSewer`), and its
+  statements' unit rates and standing charges carry on to 31 March after the last (`Carried`; a standing charge as the
+  same six months' amount over the next half's days). Precedence: a statement's day, then an entered rate, then a
+  carried one.
+- **Entered rates and tariffs** (`EnteredRate`, `EnteredTariff`) belong to the utility's supplier's account
+  (`RateRules.SupplierOf`; filtered through it; it can't be deleted while it has any), so they need one of its
+  statements imported first. An entered rate fills the days no
   statement gives a value for, from its date until the next of its kind, up to today (`TimeProvider`); a statement's
   rate always wins, and a different entered one is reported. VAT carries on past the statements unless an entered
-  rate is later than their last setting. One entered rate per account, utility, kind and date; values up to 1,000p
-  (100 for VAT), three places (`RateRules`). Electricity and gas only.
+  rate is later than their last setting. One entered rate per account, utility, service, kind and date (the unique
+  index has no filter, so energy's, with no service, stay unique); values up to 1,000p (100 for VAT), three places
+  (`RateRules`). A water rate has a service and no VAT; its standing charge is entered as £ a year
+  (`TariffHistory.HalfYearShare`: half of it over each half-year's days).
 - **Costs are worked out, never stored** (`UtilityCosts`; the design notes, "Costs"), including VAT: billed is each
   line spread over its days (`ChargeDays`, the one rule for which days a line is for, also used for the rates), credits
   apart; calculated is each reading's units spread read to read × the day's rates (gas at the day's calorific value,
   the latest after the statements'); a day with no rate has no figure. Months compare only the days both cover. Since
   the last statement runs from the day after the last billed energy day to the day before the latest reading, and
-  says from when a rate is needed rather than give a part total. Shown on the Electricity and Gas pages
-  (`Shared/_Costs`) and the dashboard; water has none.
+  says from when a rate is needed rather than give a part total. A water day costs its m³ × (tap water's unit rate +
+  waste water's share × its unit rate) + both standing charges, with no VAT. Shown on each utility's page
+  (`Shared/_Costs`, in kWh or m³) and the dashboard, for the utilities statements charge.
 - **Never commit the real spreadsheet or a bill,** or put their figures in tests: `TestWorkbook` builds made-up
   sheets in code, and `TestStatement` and `TestWaterStatement` made-up statements (as lines, or as PDFs).
