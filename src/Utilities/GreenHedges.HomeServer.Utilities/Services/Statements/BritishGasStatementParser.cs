@@ -19,7 +19,10 @@ public sealed partial class BritishGasStatementParser : IStatementParser
     /// The sidebar ("Did you know?", usage comparisons) starts at about 420 points across an A4 page (598 wide); the
     /// charges' amounts never start right of about 380.
     /// </summary>
-    public double? CutOff => 400;
+    public const double CutOff = 400;
+
+    /// <summary>The words left of <see cref="CutOff"/>.</summary>
+    public IReadOnlyList<string> Lines(StatementText text) => text.Lines(CutOff);
 
     public bool Recognises(IReadOnlyList<string> lines) =>
         lines.Any(l => l.Contains("British Gas", StringComparison.Ordinal)) && lines.Any(l => l.StartsWith("Covering:", StringComparison.Ordinal));
@@ -35,11 +38,11 @@ public sealed partial class BritishGasStatementParser : IStatementParser
         public DateOnly From { get; } = from;
         public DateOnly To { get; set; } = from;
         public decimal Amount { get; } = amount;
-        public decimal? Kwh, UnitRate, StandingCharge, GasUnits, PrintedCalorificValue;
+        public decimal? Units, UnitRate, StandingCharge, GasUnits, PrintedCalorificValue;
         public int? Days;
         public MeterRead? StartRead, EndRead;
 
-        public StatementCharge ToCharge() => new(Utility, Kind, Description, From, To, Amount, Kwh, UnitRate, Days,
+        public StatementCharge ToCharge() => new(Utility, Kind, Description, From, To, Amount, Units, UnitRate, Days,
             StandingCharge, GasUnits, PrintedCalorificValue, StartRead, EndRead);
     }
 
@@ -188,7 +191,7 @@ public sealed partial class BritishGasStatementParser : IStatementParser
     {
         if (KwhAtRate().Match(text) is { Success: true } kwh)
         {
-            draft.Kwh = Number(kwh.Groups["kwh"].Value);
+            draft.Units = Number(kwh.Groups["kwh"].Value);
             draft.UnitRate = Number(kwh.Groups["rate"].Value);
         }
         if (GasUnits().Match(text) is { Success: true } gas)
@@ -216,7 +219,7 @@ public sealed partial class BritishGasStatementParser : IStatementParser
         _ when body.StartsWith("Cancelled", StringComparison.Ordinal)
             || body.StartsWith("Revised charges from previous", StringComparison.Ordinal) => ChargeKind.Cancellation,
         _ when body.StartsWith("Standing charge", StringComparison.Ordinal) => ChargeKind.StandingCharge,
-        _ when body.StartsWith("Revised charge based on meter read", StringComparison.Ordinal) || KwhAtRate().IsMatch(body) => ChargeKind.Energy,
+        _ when body.StartsWith("Revised charge based on meter read", StringComparison.Ordinal) || KwhAtRate().IsMatch(body) => ChargeKind.Usage,
         _ when inAdjustments => ChargeKind.Credit,
         _ => ChargeKind.Other
     };

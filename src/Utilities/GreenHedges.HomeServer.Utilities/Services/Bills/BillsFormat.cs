@@ -13,6 +13,7 @@ public static class BillsFormat
     public static string Name(this Supplier supplier) => supplier switch
     {
         Supplier.BritishGas => "British Gas",
+        Supplier.SouthEastWater => "South East Water",
         _ => supplier.ToString()
     };
 
@@ -30,10 +31,11 @@ public static class BillsFormat
     /// <summary>What a line's amount is made of: "415.2 kWh at 4.321p", "30 days at 25.123p", gas's m³ and calorific value.</summary>
     public static IEnumerable<string> Workings(StatementCharge line)
     {
-        if (line.Kwh is { } kwh && line.UnitRate is { } rate) yield return $"{Number(kwh)} kWh at {Number(rate)}p";
+        if (line.Units is { } units && line.UnitRate is { } rate)
+            yield return $"{Number(units)} {(line.Utility == UtilityType.Water ? "m³" : "kWh")} at {Number(rate)}p";
         if (line.Days is { } days && line.StandingCharge is { } standing) yield return $"{days} {(days == 1 ? "day" : "days")} at {Number(standing)}p";
-        if (line.GasUnits is { } units && line.PrintedCalorificValue is { } printed)
-            yield return $"{Number(units)} m³ at a calorific value of {Number(printed)}" +
+        if (line.GasUnits is { } gasUnits && line.PrintedCalorificValue is { } printed)
+            yield return $"{Number(gasUnits)} m³ at a calorific value of {Number(printed)}" +
                          (line.CalorificValue is { } used ? $" ({Number(used)} used)" : "");
     }
 
@@ -50,11 +52,12 @@ public static class BillsFormat
     /// <summary>A stored line projected as it was read, for the pages (which never use the entity).</summary>
     public static readonly Expression<Func<StatementLine, StatementCharge>> AsCharge = l => new StatementCharge(
         l.Utility, l.Kind, l.Description, l.From, l.To, l.Amount,
-        l.Kwh, l.UnitRate, l.Days, l.StandingCharge, l.GasUnits, l.PrintedCalorificValue,
+        l.Units, l.UnitRate, l.Days, l.StandingCharge, l.GasUnits, l.PrintedCalorificValue,
         l.StartRead != null && l.StartReadOn != null && l.StartReadKind != null
             ? new MeterRead(l.StartRead.Value, l.StartReadOn.Value, l.StartReadKind.Value) : null,
         l.EndRead != null && l.EndReadOn != null && l.EndReadKind != null
-            ? new MeterRead(l.EndRead.Value, l.EndReadOn.Value, l.EndReadKind.Value) : null);
+            ? new MeterRead(l.EndRead.Value, l.EndReadOn.Value, l.EndReadKind.Value) : null,
+        l.Service);
 
     public static string Plural(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 }

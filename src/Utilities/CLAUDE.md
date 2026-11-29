@@ -63,9 +63,10 @@ GreenHedges.HomeServer.Utilities/
                PolynomialTrend (a least-squares polynomial fit; pure, unit tested), UtilityChart (a utility's chart
                data as JSON: units a day by date and the order 4 trendline; and each month over the years),
                MonthlyUsage (units a day for each calendar month of each year; pure, unit tested),
-               Statements/ (reading the energy statement PDFs: StatementText (PdfPig: words to lines, left of a
-               cut-off), IStatementParser per supplier (BritishGasStatementParser), StatementChecks (each fuel's
-               lines must add up to its total; per-line rounding only warns), StatementReader (all three for a
+               Statements/ (reading the statement PDFs: StatementText (PdfPig: words to lines, keeping the words
+               each supplier's layout chooses), IStatementParser per supplier (BritishGasStatementParser,
+               SouthEastWaterStatementParser), StatementChecks (each utility's lines must add up to its total,
+               and water's services to their subtotals; per-line rounding only warns), StatementReader (all three for a
                PDF); the parsing and checks pure, unit tested), StatementContents (a statement as read),
                Bills/ (StatementImporter: uploads, preview and import, its planning pure and unit tested;
                BillsFormat: money, dates, a line's workings and reads, and AsCharge, a stored line projected as read;
@@ -116,7 +117,9 @@ GreenHedges.HomeServer.Utilities/
 - **The chart** plots units a day at each reading's date (water in litres), and the trendline is fitted against the
   date (`DateOnly.DayNumber`, scaled to -1..1 before fitting: day numbers to the 8th power would swamp a double). No
   chart, and no Chart.js on the page, with fewer than two daily figures.
-- Format text outside a request with en-GB explicitly: CI runs in US English.
+- Format text outside a request with en-GB explicitly: CI runs in US English. And en-GB's month names differ by
+  platform: on Linux (CI, the server) September is "Sept", on macOS "Sep". A test that expects a formatted date
+  builds it with the app's own formatting (e.g. `BillsFormat.Date`), never hard-coded.
 - **Backups, alerts, heartbeat** as the other web apps', through Common (`AddBackups<SqlServerBackupSource>`,
   `AddAlerting`, `AddHeartbeat`) with `CollectorIdentity("Utilities")`: the backup's database is
   `ConnectionStrings:Utilities`, its file `utilities-latest.bak`, the off-site prefix `utilities`. All off until
@@ -136,6 +139,13 @@ GreenHedges.HomeServer.Utilities/
   revisions add up, nothing replaces. A statement is refused unless each fuel's lines add up to its total to the
   penny; a line's quantity × rate more than 2p out, or a gas calorific value worked out from its kWh more than 0.5%
   from the printed one, is only a warning (they're printed rounded). Gas uses the worked-out calorific value.
+- **Water statements** (South East Water, the layout since mid-2020; the design notes, "Water bills"): lines have a
+  **service** (tap water, waste water; none for energy); quantities are `Units` (kWh or m³) and usage lines are
+  `ChargeKind.Usage`. The parser keeps each line's words right of `ChargesFrom` unless the line starts right of
+  `SidebarBefore` (the service headings), dropping the explanations down the left. A usage period split at 31 March
+  has its first part end where the second starts (read to read); a standing charge is a six-month lump, its days and
+  daily share worked out; waste water's share (`ReturnToSewer`) is kept with the statement; no VAT. Water reads are
+  whole m³, checked against readings within 0.5. The supplier's water use reports aren't statements.
 - **Bills** (`Models/Bills.cs`, `Services/Bills/`, `Pages/Bills/`): an **account** per supplier is the user's (made by
   the first import of one of its statements); **statements** are filtered through their account and **lines** through
   their statement. A statement is unique by account, date and period; deleting one cascades to its lines; an account
@@ -167,4 +177,4 @@ GreenHedges.HomeServer.Utilities/
   says from when a rate is needed rather than give a part total. Shown on the Electricity and Gas pages
   (`Shared/_Costs`) and the dashboard; water has none.
 - **Never commit the real spreadsheet or a bill,** or put their figures in tests: `TestWorkbook` builds made-up
-  sheets in code, and `TestStatement` made-up statements (as lines, or as PDFs).
+  sheets in code, and `TestStatement` and `TestWaterStatement` made-up statements (as lines, or as PDFs).

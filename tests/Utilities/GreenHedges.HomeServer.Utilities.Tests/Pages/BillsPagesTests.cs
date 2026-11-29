@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using GreenHedges.HomeServer.Utilities.Models;
+using GreenHedges.HomeServer.Utilities.Services.Bills;
 using GreenHedges.HomeServer.Utilities.Services.Statements;
 using GreenHedges.HomeServer.Utilities.Tests.Infrastructure;
 using static GreenHedges.HomeServer.Utilities.Tests.Infrastructure.TestStatement;
@@ -72,9 +73,9 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
             statements.Select(s => (s.StatementDate, s.FileName, s.Vat, s.Lines.Count)));
         Assert.Equal(March, statements[0].Pdf);
         Assert.Equal(Enumerable.Range(1, 7), statements[0].Lines.OrderBy(l => l.Position).Select(l => l.Position));
-        var gasEnergy = statements[0].Lines.Single(l => l is { Utility: UtilityType.Gas, Kind: ChargeKind.Energy });
+        var gasEnergy = statements[0].Lines.Single(l => l is { Utility: UtilityType.Gas, Kind: ChargeKind.Usage });
         Assert.Equal((415.2m, 4.321m, 37.1m, 39.4m, 1000.0m, ReadKind.Actual, 1037.1m, ReadKind.Estimated),
-            (gasEnergy.Kwh, gasEnergy.UnitRate, gasEnergy.GasUnits, gasEnergy.PrintedCalorificValue,
+            (gasEnergy.Units, gasEnergy.UnitRate, gasEnergy.GasUnits, gasEnergy.PrintedCalorificValue,
              gasEnergy.StartRead, gasEnergy.StartReadKind, gasEnergy.EndRead, gasEnergy.EndReadKind));
         Assert.False(await db.StatementUploads.AnyAsync());
     }
@@ -90,8 +91,8 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
         var rows = Regex.Matches(list.Html, "<tr>(.*?)</tr>", RegexOptions.Singleline).Select(m => Squash(m.Groups[1].Value).Trim()).Skip(1).ToList();
         Assert.Equal(
         [
-            "5 May 2030 5 Apr 2030 to 4 May 2030 £13.48 £76.10 £4.48 £94.06 £22.70 £150.00",
-            "5 Apr 2030 5 Mar 2030 to 4 Apr 2030 £25.48 £75.85 £5.07 £106.40 £24.83 £150.00"
+            "5 May 2030 British Gas 5 Apr 2030 to 4 May 2030 £76.10 £13.48 £4.48 £94.06 £22.70 £150.00",
+            "5 Apr 2030 British Gas 5 Mar 2030 to 4 Apr 2030 £75.85 £25.48 £5.07 £106.40 £24.83 £150.00"
         ], rows);
     }
 
@@ -105,7 +106,7 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
 
         Assert.Equal(HttpStatusCode.OK, list.Status);
         var row = Regex.Matches(list.Html, "<tr>(.*?)</tr>", RegexOptions.Singleline).Select(m => Squash(m.Groups[1].Value).Trim()).Last();
-        Assert.Equal("5 Apr 2030 5 Mar 2030 to 4 Apr 2030 £25.48 £75.85 £5.07 £106.40 £24.83", row);
+        Assert.Equal("5 Apr 2030 British Gas 5 Mar 2030 to 4 Apr 2030 £75.85 £25.48 £5.07 £106.40 £24.83", row);
     }
 
     [DatabaseFact]
@@ -195,7 +196,7 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
         Assert.Contains("10 Mar 2030 Peak Save Sunday Credit −£0.40", text);
         Assert.Contains("Total excluding VAT £25.48", text);
         Assert.Contains("1 Apr 2030 Payment −£150.00", text);
-        Assert.Contains("Energy, excluding VAT £101.33 VAT £5.07 Total £106.40", text);
+        Assert.Contains("Charges, excluding VAT £101.33 VAT £5.07 Total £106.40", text);
 
         var pdf = await client.GetResponseAsync($"/Bills/{id}?handler=Pdf");
         Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
@@ -245,5 +246,47 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
     {
         await using var db = Db();
         return await db.Statements.Where(s => s.StatementDate == statementDate).Select(s => s.Id).SingleAsync();
+    }
+
+    [DatabaseFact]
+    public async Task Water_statements_import_beside_energy_ones_with_a_column_and_a_section_per_service()
+    {
+        var client = app.ClientFor(UserId);
+        await using (var db = Db())
+            // The made-up water statement's reads: 1000 (calculated) on 2 Nov 2030, 1060 on 2 May 2031, printed whole.
+            await TestData.AddMeterAsync(db, UtilityType.Water, readings: [(new DateOnly(2031, 5, 2), 1060.4m)]);
+
+        var preview = await UploadAsync(client, ("march.pdf", March), ("water.pdf", TestWaterStatement.Pdf(TestWaterStatement.AprilSpanning())));
+
+        var water = Card(preview, "water.pdf");
+        Assert.Contains("Statement of 10 May 2031, 2 Nov 2030 to 2 May 2031 To import", water);
+        Assert.Contains("South East Water, from water.pdf.", water);
+        Assert.Contains("Water: £390.31 excluding VAT, in 6 lines.", water);
+        Assert.DoesNotContain("VAT:", water);
+        Assert.Contains("1 meter read matches the readings here.", water);   // 1060.4 here, 1060 printed whole
+        await ImportAsync(client, preview);
+
+        var list = await client.GetAsync("/Bills");
+        var rows = Regex.Matches(list.Html, "<tr>(.*?)</tr>", RegexOptions.Singleline).Select(m => Squash(m.Groups[1].Value).Trim()).ToList();
+        Assert.Equal("Statement Covering Electricity Gas Water VAT Total Per week Paid", rows[0]);
+        Assert.Equal("10 May 2031 South East Water 2 Nov 2030 to 2 May 2031 £390.31 £0.00 £390.31 £15.09 £120.00", rows[1]);
+        Assert.Equal("5 Apr 2030 British Gas 5 Mar 2030 to 4 Apr 2030 £75.85 £25.48 £5.07 £106.40 £24.83 £150.00", rows[2]);
+
+        await using var check = Db();
+        var id = await check.Statements.Where(s => s.Account!.Supplier == Supplier.SouthEastWater).Select(s => s.Id).SingleAsync();
+        Assert.Equal(92.5m, await check.Statements.Where(s => s.Id == id).Select(s => s.ReturnToSewer).SingleAsync());
+        Assert.Equal(2, await check.Accounts.CountAsync());
+        var page = Squash((await client.GetAsync($"/Bills/{id}")).Html);
+        Assert.Contains("Water: tap water", page);
+        Assert.Contains("Water: waste water", page);
+        // With the page's text in the message when it fails: xUnit cuts a long string short.
+        foreach (var expected in new[]
+        {
+            "2 Nov 2030 to 1 Apr 2031 Usage charge 49.72 m³ at 229.48p Reads: 1,000 (estimated, 2 Nov 2030) £114.10",
+            // On Linux, en-GB abbreviates September "Sept" ("Sep" on macOS): the app's own format, not a hard-coded one.
+            $"{BillsFormat.Dates(new DateOnly(2031, 4, 1), new DateOnly(2031, 9, 30))} Standing charge 183 days at 16.393p £30.00",
+            "Charges, excluding VAT £390.31 VAT £0.00 Total £390.31"
+        })
+            Assert.True(page.Contains(expected, StringComparison.Ordinal), $"Not found: \"{expected}\" in: {page[page.IndexOf("Water:", StringComparison.Ordinal)..]}");
     }
 }

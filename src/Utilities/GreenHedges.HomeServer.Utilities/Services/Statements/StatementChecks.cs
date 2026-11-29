@@ -23,7 +23,7 @@ public static class StatementChecks
         var problems = new List<string>();
         var warnings = new List<string>();
 
-        if (statement.FuelTotals.Count == 0) problems.Add("No gas or electricity total was found.");
+        if (statement.FuelTotals.Count == 0) problems.Add("No total was found.");
 
         var utilities = statement.Charges.Where(c => c.Utility is not null).Select(c => c.Utility!.Value)
             .Concat(statement.FuelTotals.Keys).Distinct().Order();
@@ -36,18 +36,38 @@ public static class StatementChecks
                 problems.Add($"{utility}'s lines add up to {Money(sum)}, but its total is {Money(total)}: a line wasn't read, or was misread.");
         }
 
+        // Water: each service's lines add up to its subtotal too.
+        foreach (var (service, subtotal) in statement.ServiceTotals ?? new Dictionary<ChargeService, decimal>())
+        {
+            var sum = statement.Charges.Where(c => c.Service == service).Sum(c => c.Amount);
+            if (sum != subtotal)
+                problems.Add($"{Name(service)}'s lines add up to {Money(sum)}, but its subtotal is {Money(subtotal)}: a line wasn't read, or was misread.");
+        }
+
+        // Water: waste water's usage is the stated share of tap water's, line by line.
+        if (statement.ReturnToSewer is { } share)
+            foreach (var waste in statement.Charges.Where(c => c is { Kind: ChargeKind.Usage, Service: ChargeService.WasteWater, Units: not null }))
+            {
+                var tap = statement.Charges.FirstOrDefault(c => c is { Kind: ChargeKind.Usage, Service: ChargeService.TapWater, Units: not null } && c.From == waste.From);
+                var expected = tap?.Units * share / 100;
+                if (expected is null || Math.Abs(waste.Units!.Value - expected.Value) > ShareTolerance)
+                    warnings.Add($"Waste water's usage from {waste.From.ToString("d MMM yyyy", EnGb)}, {waste.Units} m³, isn't {share}% of tap water's" +
+                                 (tap is null ? " (there's none for those dates)." : $" ({tap.Units} m³)."));
+            }
+
         foreach (var charge in statement.Charges)
         {
-            var what = $"{charge.Utility?.ToString() ?? "A"} line \"{charge.Description}\" from {charge.From.ToString("d MMM yyyy", EnGb)}";
+            var what = $"{(charge.Service is { } s ? Name(s) : charge.Utility?.ToString() ?? "A")} line \"{charge.Description}\" from {charge.From.ToString("d MMM yyyy", EnGb)}";
+            var unit = charge.Utility == UtilityType.Water ? "m³" : "kWh";
             if (charge.Kind == ChargeKind.Other)
                 warnings.Add($"{what} isn't a kind of line this app knows; it's counted as it is.");
-            if (charge.Kind == ChargeKind.Energy && (charge.Kwh is null || charge.UnitRate is null))
-                warnings.Add($"{what} has no kWh at a rate.");
+            if (charge.Kind == ChargeKind.Usage && (charge.Units is null || charge.UnitRate is null))
+                warnings.Add($"{what} has no {unit} at a rate.");
             if (charge.Kind == ChargeKind.StandingCharge && (charge.Days is null || charge.StandingCharge is null))
                 warnings.Add($"{what} has no days at a rate.");
 
-            if (charge.Kwh is { } kwh && charge.UnitRate is { } unitRate)
-                CheckAmount(what, $"{kwh} kWh at {unitRate}p", kwh * unitRate / 100, charge.Amount);
+            if (charge.Units is { } units && charge.UnitRate is { } unitRate)
+                CheckAmount(what, $"{units} {unit} at {unitRate}p", units * unitRate / 100, charge.Amount);
             if (charge.Days is { } days && charge.StandingCharge is { } standing)
                 CheckAmount(what, $"{days} days at {standing}p", days * standing / 100, charge.Amount);
 
@@ -65,5 +85,10 @@ public static class StatementChecks
         }
     }
 
+    /// <summary>A waste water line's m³ may be this far off the share of tap water's: they're printed to 0.01 m³.</summary>
+    public const decimal ShareTolerance = 0.01m;
+
     private static string Money(decimal amount) => amount.ToString("C", EnGb);
+
+    public static string Name(ChargeService service) => service == ChargeService.TapWater ? "Tap water" : "Waste water";
 }

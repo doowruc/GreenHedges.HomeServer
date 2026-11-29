@@ -17,7 +17,7 @@ public class TariffHistoryTests
 
     /// <summary>Energy, read to read: <paramref name="to"/> is the day of the read it runs to.</summary>
     private static StatementCharge Energy(UtilityType utility, DateOnly from, DateOnly to, decimal rate, decimal kwh = 100m, decimal? gasUnits = null) =>
-        new(utility, ChargeKind.Energy, "Energy", from, to, kwh * rate / 100, Kwh: kwh, UnitRate: rate, GasUnits: gasUnits, PrintedCalorificValue: gasUnits is null ? null : 39.4m);
+        new(utility, ChargeKind.Usage, "Energy", from, to, kwh * rate / 100, Units: kwh, UnitRate: rate, GasUnits: gasUnits, PrintedCalorificValue: gasUnits is null ? null : 39.4m);
 
     /// <summary>A standing charge, both ends counted.</summary>
     private static StatementCharge Standing(UtilityType utility, DateOnly from, DateOnly to, decimal perDay) =>

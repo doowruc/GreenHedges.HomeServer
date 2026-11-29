@@ -8,9 +8,10 @@ namespace GreenHedges.HomeServer.Utilities.Services.Statements;
 public sealed record PageWord(string Text, double Left, double Baseline);
 
 /// <summary>
-/// A statement PDF's words and where they are, read with PdfPig. <see cref="Lines"/> turns them into lines of text,
-/// keeping only the words left of a cut-off, as a statement's page can have a column of other text (a sidebar) whose
-/// words sit on the same lines as its charges. Where that column starts is the supplier's layout, so the parser says.
+/// A statement PDF's words and where they are, read with PdfPig. <see cref="Lines(Func{IReadOnlyList{PageWord}, IEnumerable{PageWord}})"/>
+/// turns them into lines of text, keeping the words the parser chooses from each, as a statement's page can have a
+/// column of other text (a sidebar) whose words sit on the same lines as its charges. Where that column is, is the
+/// supplier's layout, so the parser says.
 /// </summary>
 public sealed partial class StatementText
 {
@@ -39,14 +40,20 @@ public sealed partial class StatementText
     /// <paramref name="cutOff"/> (all of them when null), grouped by baseline, left to right, and normalised.
     /// Lines left empty are dropped.
     /// </summary>
-    public List<string> Lines(double? cutOff = null)
+    public List<string> Lines(double? cutOff = null) => Lines(line => line.Where(w => cutOff is not { } x || w.Left < x));
+
+    /// <summary>
+    /// Each page's lines, top to bottom, then the next page's: all the words grouped by baseline, left to right; of
+    /// each line, the words <paramref name="keep"/> chooses (given them left to right), normalised. Lines left empty
+    /// are dropped.
+    /// </summary>
+    public List<string> Lines(Func<IReadOnlyList<PageWord>, IEnumerable<PageWord>> keep)
     {
         var lines = new List<string>();
         foreach (var page in _pages)
         {
-            var words = page.Where(w => cutOff is not { } x || w.Left < x).OrderByDescending(w => w.Baseline).ToList();
             var line = new List<PageWord>();
-            foreach (var word in words)
+            foreach (var word in page.OrderByDescending(w => w.Baseline))
             {
                 if (line.Count > 0 && line[0].Baseline - word.Baseline > SameLine)
                 {
@@ -61,7 +68,7 @@ public sealed partial class StatementText
 
         void Add(List<PageWord> line)
         {
-            var text = Normalise(string.Join(' ', line.OrderBy(w => w.Left).Select(w => w.Text)));
+            var text = Normalise(string.Join(' ', keep(line.OrderBy(w => w.Left).ToList()).Select(w => w.Text)));
             if (text.Length > 0) lines.Add(text);
         }
     }

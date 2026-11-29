@@ -16,7 +16,7 @@
 {
     <div class="card shadow-sm"><div class="card-body">
         <p>
-            Upload your energy supplier's statements (PDFs), as many as you like at once. Each is read for its period,
+            Upload your energy or water supplier's statements (PDFs), as many as you like at once. Each is read for its period,
             its charges, credits and payments, and checked: every fuel's lines must add up to its total, or it isn't
             imported.
         </p>
@@ -79,7 +79,10 @@ else
                         var lines = contents.Charges.Count(c => c.Utility == utility);
                         <li>@utility: @BillsFormat.Money(total) excluding VAT, in @BillsFormat.Plural(lines, "line", "lines").</li>
                     }
-                    <li>VAT: @BillsFormat.Money(contents.Vat.Sum(v => v.Amount)).</li>
+                    @if (contents.Vat.Count > 0)
+                    {
+                        <li>VAT: @BillsFormat.Money(contents.Vat.Sum(v => v.Amount)).</li>
+                    }
                     @if (contents.Charges.Where(c => c.Kind == ChargeKind.Payment).ToList() is { Count: > 0 } payments)
                     {
                         <li>@BillsFormat.Plural(payments.Count, "payment", "payments") (and refunds): @BillsFormat.Money(-payments.Sum(p => p.Amount)) paid.</li>

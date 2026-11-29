@@ -21,8 +21,10 @@ else
                 <tr>
                     <th>Statement</th>
                     <th>Covering</th>
-                    <th class="text-end">Gas</th>
-                    <th class="text-end">Electricity</th>
+                    @foreach (var utility in Model.Utilities)
+                    {
+                        <th class="text-end">@utility</th>
+                    }
                     <th class="text-end">VAT</th>
                     <th class="text-end">Total</th>
                     <th class="text-end" title="The total a week, on average over the days it covers">Per week</th>
@@ -33,10 +35,13 @@ else
             @foreach (var s in Model.Statements)
             {
                 <tr>
-                    <td class="text-nowrap"><a asp-page="Details" asp-route-id="@s.Id">@BillsFormat.Date(s.StatementDate)</a></td>
+                    <td class="text-nowrap"><a asp-page="Details" asp-route-id="@s.Id">@BillsFormat.Date(s.StatementDate)</a>
+                        <div class="small text-body-secondary">@s.Supplier.Name()</div></td>
                     <td class="text-nowrap">@BillsFormat.Dates(s.CoveringFrom, s.CoveringTo)</td>
-                    <td class="text-end">@BillsFormat.Money(s.Gas)</td>
-                    <td class="text-end">@BillsFormat.Money(s.Electricity)</td>
+                    @foreach (var utility in Model.Utilities)
+                    {
+                        <td class="text-end">@(s.For(utility) == 0 ? "" : BillsFormat.Money(s.For(utility)))</td>
+                    }
                     <td class="text-end">@BillsFormat.Money(s.Vat)</td>
                     <td class="text-end fw-semibold">@BillsFormat.Money(s.Total)</td>
                     <td class="text-end" title="Over @BillsFormat.Plural(s.Days, "day", "days")">@(s.PerWeek is { } perWeek ? BillsFormat.Money(Math.Round(perWeek, 2)) : "")</td>

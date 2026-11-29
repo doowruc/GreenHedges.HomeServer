@@ -46,6 +46,9 @@ public class Statement : AuditedEntity
     /// <summary>The VAT it charged, all rates together (pounds; negative if refunded).</summary>
     public decimal Vat { get; set; }
 
+    /// <summary>Water: the percentage of the water used that waste water is charged on, as the statement says.</summary>
+    public decimal? ReturnToSewer { get; set; }
+
     /// <summary>The PDF's name when it was uploaded.</summary>
     [Required, StringLength(255)]
     public string FileName { get; set; } = string.Empty;
@@ -146,7 +149,7 @@ public class StatementLine : AuditedEntity
     /// <summary>Pounds: a charge positive, a credit negative.</summary>
     public decimal Amount { get; set; }
 
-    public decimal? Kwh { get; set; }
+    public decimal? Units { get; set; }
 
     /// <summary>Pence per kWh.</summary>
     public decimal? UnitRate { get; set; }
@@ -169,6 +172,9 @@ public class StatementLine : AuditedEntity
     public decimal? EndRead { get; set; }
     public DateOnly? EndReadOn { get; set; }
     public ReadKind? EndReadKind { get; set; }
+
+    /// <summary>Water: tap water or waste water; null for energy.</summary>
+    public ChargeService? Service { get; set; }
 }
 
 /// <summary>

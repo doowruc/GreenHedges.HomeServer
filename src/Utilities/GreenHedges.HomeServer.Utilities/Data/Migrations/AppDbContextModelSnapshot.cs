@@ -345,6 +345,10 @@ namespace GreenHedges.HomeServer.Utilities.Data.Migrations
                         .IsRequired()
                         .HasColumnType("varbinary(max)");
 
+                    b.Property<decimal?>("ReturnToSewer")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -417,10 +421,6 @@ namespace GreenHedges.HomeServer.Utilities.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
-                    b.Property<decimal?>("Kwh")
-                        .HasPrecision(12, 3)
-                        .HasColumnType("decimal(12,3)");
-
                     b.Property<string>("ModifiedBy")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -441,6 +441,10 @@ namespace GreenHedges.HomeServer.Utilities.Data.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<string>("Service")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<decimal?>("StandingCharge")
                         .HasPrecision(9, 3)
@@ -466,6 +470,10 @@ namespace GreenHedges.HomeServer.Utilities.Data.Migrations
                     b.Property<decimal?>("UnitRate")
                         .HasPrecision(9, 3)
                         .HasColumnType("decimal(9,3)");
+
+                    b.Property<decimal?>("Units")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
 
                     b.Property<string>("Utility")
                         .HasMaxLength(30)

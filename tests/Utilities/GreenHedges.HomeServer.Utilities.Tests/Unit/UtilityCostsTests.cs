@@ -21,7 +21,7 @@ public class UtilityCostsTests
 
     /// <summary>Energy, read to read, of <paramref name="kwh"/> at <paramref name="rate"/>p.</summary>
     private static StatementCharge Energy(UtilityType utility, DateOnly from, DateOnly to, decimal kwh, decimal rate, decimal? gasUnits = null) =>
-        new(utility, ChargeKind.Energy, "Energy", from, to, kwh * rate / 100, Kwh: kwh, UnitRate: rate, GasUnits: gasUnits, PrintedCalorificValue: gasUnits is null ? null : 39m);
+        new(utility, ChargeKind.Usage, "Energy", from, to, kwh * rate / 100, Units: kwh, UnitRate: rate, GasUnits: gasUnits, PrintedCalorificValue: gasUnits is null ? null : 39m);
 
     private static StatementCharge Standing(UtilityType utility, DateOnly from, DateOnly to, decimal perDay) =>
         new(utility, ChargeKind.StandingCharge, "Standing charge", from, to, (to.DayNumber - from.DayNumber + 1) * perDay / 100,
@@ -52,7 +52,7 @@ public class UtilityCostsTests
 
         var april = result.Months.Single();
         Assert.Equal((2030, 4, 30, 30, 30, 30), (april.Year, april.Month, april.DaysInMonth, april.BilledDays, april.CalculatedDays, april.LikeDays));
-        Assert.Equal((75m, 0m, 75m, 0m, 300m), (april.Billed, april.Credits, april.Calculated, april.Difference, april.Kwh));
+        Assert.Equal((75m, 0m, 75m, 0m, 300m), (april.Billed, april.Credits, april.Calculated, april.Difference, april.Units));
         Assert.True(april.Whole);
     }
 
@@ -96,8 +96,8 @@ public class UtilityCostsTests
             new EnteredRateInfo(2, E, RateKind.StandingCharge, D(4, 1), 50m)]);
 
         var (may, april) = (result.Months[0], result.Months[1]);
-        Assert.Equal((17, 170m, 17 * (10 * 20m + 50m) / 100), (april.CalculatedDays, april.Kwh, april.Calculated!.Value));
-        Assert.Equal((14, 140m), (may.CalculatedDays, may.Kwh));
+        Assert.Equal((17, 170m, 17 * (10 * 20m + 50m) / 100), (april.CalculatedDays, april.Units, april.Calculated!.Value));
+        Assert.Equal((14, 140m), (may.CalculatedDays, may.Units));
     }
 
     [Fact]
@@ -109,9 +109,9 @@ public class UtilityCostsTests
 
         var result = Work(G, [Reading(D(5, 1), 30m, 30), Reading(D(5, 31), 30m, 30)], [april], entered);
 
-        Assert.Equal(334.0624m, decimal.Round(result.Months.Single(m => m.Month == 4).Kwh, 4));
+        Assert.Equal(334.0624m, decimal.Round(result.Months.Single(m => m.Month == 4).Units, 4));
         Assert.Equal(0m, decimal.Round(result.Months.Single(m => m.Month == 4).Difference!.Value, 2));
-        Assert.Equal(334.0624m, decimal.Round(result.Months.Single(m => m.Month == 5).Kwh, 4));   // the latest calorific value carries on
+        Assert.Equal(334.0624m, decimal.Round(result.Months.Single(m => m.Month == 5).Units, 4));   // the latest calorific value carries on
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class UtilityCostsTests
 
         var since = Work(E, [Reading(D(5, 1), 300m, 30), Reading(D(5, 11), 100m, 10)], [April()], entered).Since!;
 
-        Assert.Equal((D(5, 1), D(5, 10), 10, 100m), (since.From, since.To, since.Days, since.Kwh));
+        Assert.Equal((D(5, 1), D(5, 10), 10, 100m), (since.From, since.To, since.Days, since.Units));
         Assert.Equal(10 * (10 * 22m + 55m) / 100, since.Cost);
         Assert.Null(since.NeedsRateFrom);
     }
