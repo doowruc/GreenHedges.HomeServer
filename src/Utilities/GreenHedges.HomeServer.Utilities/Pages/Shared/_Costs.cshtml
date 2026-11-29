@@ -6,6 +6,8 @@
 *@
 @{
     var since = Model.Since;
+    // Electricity and gas cost by the kWh; water by the m³ (whole ones: its reads are printed whole).
+    var unit = Model.Utility == UtilityType.Water ? "m³" : "kWh";
     string Money(decimal? amount) => amount is { } a ? BillsFormat.Money(Math.Round(a, 2)) : "";
 }
 <div class="card shadow-sm mb-4" data-costs><div class="card-body">
@@ -19,7 +21,7 @@
             <strong>Since the last statement</strong> (@BillsFormat.Dates(since.From, since.To), @BillsFormat.Plural(since.Days, "day", "days")):
             @if (since.Cost is { } cost)
             {
-                <span class="fw-semibold amount">@Money(cost)</span><text> including VAT, for @since.Units.ToString("#,0") kWh.</text>
+                <span class="fw-semibold amount">@Money(cost)</span><text>@(Model.Utility == UtilityType.Water ? "" : " including VAT"), for @since.Units.ToString("#,0") @unit.</text>
             }
             else
             {
@@ -33,14 +35,14 @@
     }
     else
     {
-        <p class="small text-body-secondary mb-2">Including VAT. <strong>Billed</strong> is what the statements charged for the
+        <p class="small text-body-secondary mb-2">@(Model.Utility == UtilityType.Water ? "Water has no VAT." : "Including VAT.") <strong>Billed</strong> is what the statements charged for the
             month's days, credits apart; <strong>calculated</strong>, your readings at the rates; the <strong>difference</strong>
             is over the days both cover. A month only partly covered is marked.</p>
         <div class="table-responsive"><table class="table table-sm align-middle mb-0" data-months>
             <thead class="table-head">
                 <tr>
                     <th>Month</th>
-                    <th class="text-end">kWh</th>
+                    <th class="text-end">@unit</th>
                     <th class="text-end">Billed</th>
                     <th class="text-end">Credits</th>
                     <th class="text-end">Calculated</th>

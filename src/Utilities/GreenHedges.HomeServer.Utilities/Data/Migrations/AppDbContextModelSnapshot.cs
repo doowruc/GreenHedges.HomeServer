@@ -115,6 +115,10 @@ namespace GreenHedges.HomeServer.Utilities.Data.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("Service")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("Utility")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -126,7 +130,7 @@ namespace GreenHedges.HomeServer.Utilities.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AccountId", "Utility", "Kind", "From")
+                    b.HasIndex("AccountId", "Utility", "Service", "Kind", "From")
                         .IsUnique();
 
                     b.ToTable("EnteredRates");

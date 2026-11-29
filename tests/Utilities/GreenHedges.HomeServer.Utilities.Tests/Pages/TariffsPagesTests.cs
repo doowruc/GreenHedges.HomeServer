@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using GreenHedges.HomeServer.Utilities.Models;
+using GreenHedges.HomeServer.Utilities.Services.Statements;
+using GreenHedges.HomeServer.Utilities.Services.Bills;
 using GreenHedges.HomeServer.Utilities.Tests.Infrastructure;
 using static GreenHedges.HomeServer.Utilities.Tests.Infrastructure.TestStatement;
 
@@ -188,7 +190,7 @@ public class TariffsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
             (await AddRateAsync(client, UtilityType.Gas, "UnitRate", "2030-04-04", "4.6")).Errors);
         Assert.Contains("The VAT rate must be between 0 and 100 %.", (await AddRateAsync(client, UtilityType.Gas, "Vat", "2030-04-04", "120")).Errors);
         Assert.Contains("Enter the date it applies from.", (await AddRateAsync(client, UtilityType.Gas, "UnitRate", "", "4.5")).Errors);
-        Assert.Contains("Rates are only for electricity and gas.", (await AddRateAsync(client, UtilityType.Water, "UnitRate", "2030-04-04", "4.5")).Errors);
+        Assert.Contains("Import a statement first", (await AddRateAsync(client, UtilityType.Water, "UnitRate", "2030-04-04", "4.5")).Errors);   // no water account
         await using var db = Db();
         Assert.Equal(1, await db.EnteredRates.CountAsync());
     }
@@ -279,5 +281,64 @@ public class TariffsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
 
         Assert.Contains("Worked out from 2 statements", page.Text);
         Assert.DoesNotContain("data-without-headers", page.Html);
+    }
+
+    /// <summary>A water card's rows, as text.</summary>
+    private static List<string> WaterRows(PageResponse page, ChargeService service, string table) =>
+        Regex.Matches(Regex.Match(Regex.Match(page.Html, $"data-utility=\"Water\" data-service=\"{service}\".*?(?=data-utility=|$)", RegexOptions.Singleline).Value,
+                $"data-rates=\"{table}\".*?</table>", RegexOptions.Singleline).Value, "<tbody.*", RegexOptions.Singleline)
+            .SelectMany(body => Regex.Matches(body.Value, "<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline).Select(r => Squash(r.Groups[1].Value)))
+            .ToList();
+
+    private static string WaterCard(PageResponse page, ChargeService service) =>
+        Squash(Regex.Match(page.Html, $"data-utility=\"Water\" data-service=\"{service}\".*?(?=data-utility=|</main>|$)", RegexOptions.Singleline).Value);
+
+    [DatabaseFact]
+    public async Task Water_has_a_card_for_each_service_with_its_rates_carried_on_to_31_March_and_the_waste_water_share()
+    {
+        var client = app.ClientFor(UserId);
+        await ImportAsync(client, ("water.pdf", TestWaterStatement.Pdf(TestWaterStatement.AprilSpanning())));
+
+        var page = await client.GetAsync("/Tariffs");
+
+        Assert.Contains("Water: tap water", WaterCard(page, ChargeService.TapWater));
+        Assert.Equal(["2 Nov 2030 31 Mar 2031 229.48", "1 Apr 2031 1 May 2031 265", "2 May 2031 31 Mar 2032 265 Carried on"],
+            WaterRows(page, ChargeService.TapWater, "unit-rates"));
+        Assert.Equal([$"1 Apr 2031 {BillsFormat.Date(new DateOnly(2031, 9, 30))} 16.393", "1 Oct 2031 31 Mar 2032 16.393 Carried on"],
+            WaterRows(page, ChargeService.TapWater, "standing-charges"));
+        Assert.Empty(WaterRows(page, ChargeService.TapWater, "vat"));
+        var waste = WaterCard(page, ChargeService.WasteWater);
+        Assert.Contains("Charged on 92.5% of the water used, as the statements say.", waste);
+        Assert.Equal(["2 Nov 2030 31 Mar 2031 300", "1 Apr 2031 1 May 2031 325.97", "2 May 2031 31 Mar 2032 325.97 Carried on"],
+            WaterRows(page, ChargeService.WasteWater, "unit-rates"));
+        Assert.DoesNotContain("data-gap", page.Html);
+    }
+
+    [DatabaseFact]
+    public async Task A_water_rate_is_entered_for_a_service_and_a_standing_charge_as_a_years_amount()
+    {
+        var client = app.ClientFor(UserId);
+        await ImportAsync(client, ("water.pdf", TestWaterStatement.Pdf(TestWaterStatement.AprilSpanning())));
+        Task<PageResponse> AddWater(string kind, string from, string value, string? service) =>
+            client.PostFormAsync("/Tariffs?handler=AddRate", client.GetAsync("/Tariffs").Result, new()
+            {
+                ["NewRate.Utility"] = "Water", ["NewRate.Service"] = service ?? "", ["NewRate.Kind"] = kind, ["NewRate.From"] = from, ["NewRate.Value"] = value
+            });
+
+        Assert.Contains("A water rate is for tap water or waste water.", (await AddWater("UnitRate", "2032-04-01", "280", null)).Errors);
+        Assert.Contains("Water has no VAT.", (await AddWater("Vat", "2032-04-01", "0", "TapWater")).Errors);
+        var added = await AddWater("StandingCharge", "2032-04-01", "70", "TapWater");
+        Assert.Equal((HttpStatusCode.Redirect, "/Tariffs"), (added.Status, added.Location));
+
+        var page = await client.GetAsync("/Tariffs");
+        Assert.Contains("Added the water tap water standing charge from 1 Apr 2032.", page.Text);
+        var tap = WaterCard(page, ChargeService.TapWater);
+        Assert.Contains("Standing charge of £70.00 a year from 1 Apr 2032: used for", tap);
+        // £35 over 183 days (1 April to 30 September 2032): 19.126p a day.
+        Assert.Contains("1 Apr 2032 now 19.126 Entered", WaterRows(page, ChargeService.TapWater, "standing-charges"));
+        Assert.Contains("Standing charge (£ a year)", Squash(Regex.Match(page.Html, "data-add-rate=\"Water-TapWater\".*?</form>", RegexOptions.Singleline).Value));
+        Assert.DoesNotContain("VAT rate", Squash(Regex.Match(page.Html, "data-add-rate=\"Water-TapWater\".*?</form>", RegexOptions.Singleline).Value));
+        await using var db = Db();
+        Assert.Equal((ChargeService.TapWater, 70m), await db.EnteredRates.Select(r => ValueTuple.Create(r.Service!.Value, r.Value)).SingleAsync());
     }
 }

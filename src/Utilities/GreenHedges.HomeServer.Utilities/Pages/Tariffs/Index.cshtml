@@ -6,9 +6,11 @@
     var view = Model.Rates;
     string Until(RatePeriod p) => p.To is { } to ? BillsFormat.Date(to) : "now";
     string Source(RatePeriod p) => p.Entered ? "Entered by hand"
+        : p.Carried ? $"Carried on to the end of the charging year from the statement of {BillsFormat.Date(p.LastStatement!.Value)}"
         : p.FirstStatement == p.LastStatement ? $"From the statement of {BillsFormat.Date(p.FirstStatement!.Value)}"
         : $"From the statements of {BillsFormat.Date(p.FirstStatement!.Value)} to {BillsFormat.Date(p.LastStatement!.Value)}";
     string Value(RateKind kind, decimal value) => kind == RateKind.Vat ? $"{value:0.###}%" : $"{value:0.###}p";
+    string Kind(RateKind kind) => RateRules.Name(kind)[..1].ToUpperInvariant() + RateRules.Name(kind)[1..];
 }
 
 <div class="d-flex align-items-center mb-3">
@@ -34,7 +36,8 @@
 }
 
 <p class="text-body-secondary">Worked out from @BillsFormat.Plural(view.Statements, "statement", "statements"): each line's dates and rates.
-    Where statements overlap, the later one's are used. Rates entered by hand fill the days no statement covers.</p>
+    Where statements overlap, the later one's are used. Rates entered by hand fill the days no statement covers. Water's
+    prices change each 1 April, so after its last statement its rates carry on to 31 March.</p>
 @if (view.WithoutHeaders > 0)
 {
     <div class="alert alert-warning" data-without-headers>
@@ -46,10 +49,14 @@
 @foreach (var utility in view.Utilities)
 {
     var lower = utility.Utility.ToString().ToLowerInvariant();
-    var postedRate = Model.Posted == $"rate-{utility.Utility}";
+    var postedRate = Model.Posted == $"rate-{utility.Utility}-{utility.Service}";
     var postedTariff = Model.Posted == $"tariff-{utility.Utility}";
-    <div class="card shadow-sm mb-3" data-utility="@utility.Utility"><div class="card-body">
-        <h2 class="h5"><i class="bi @utility.Utility.Icon() me-2"></i>@utility.Utility</h2>
+    var water = utility.Utility == UtilityType.Water;
+    // Tariffs go on a utility's first card: water's tap water.
+    var tariffsHere = utility.Service is null or ChargeService.TapWater;
+    var hasAccount = view.Suppliers?.Contains(RateRules.SupplierOf(utility.Utility)) ?? view.HasAccount;
+    <div class="card shadow-sm mb-3" data-utility="@utility.Utility" data-service="@utility.Service"><div class="card-body">
+        <h2 class="h5"><i class="bi @utility.Utility.Icon() me-2"></i>@utility.Title</h2>
         @if (utility.CoveredFrom is { } coveredFrom && utility.CoveredTo is { } coveredTo)
         {
             <p class="text-body-secondary">The statements cover @BillsFormat.Dates(coveredFrom, coveredTo).</p>
@@ -81,7 +88,12 @@
             </div>
         }
 
-        @if (utility.Tariffs.Count > 0 || utility.EnteredTariffs.Count > 0)
+        @if (utility.ReturnToSewer is { Count: > 0 } shares)
+        {
+            <p data-share>Charged on @shares[^1].Value.ToString("0.###")% of the water used@(shares.Select(x => x.Value).Distinct().Count() > 1 ? " (the latest statement's)" : ""), as the statements say.</p>
+        }
+
+        @if (tariffsHere && (utility.Tariffs.Count > 0 || utility.EnteredTariffs.Count > 0))
         {
             <h3 class="h6 mt-3">Tariffs</h3>
             <div class="table-responsive"><table class="table table-sm align-middle" data-tariffs>
@@ -114,10 +126,10 @@
         <div class="row g-3">
             @foreach (var (title, unit, periods, data) in new[]
             {
-                ("Unit rates", "p per kWh", utility.UnitRates, "unit-rates"),
+                ("Unit rates", water ? "p per m³" : "p per kWh", utility.UnitRates, "unit-rates"),
                 ("Standing charges", "p per day", utility.StandingCharges, "standing-charges"),
                 ("VAT", "%", utility.Vat, "vat")
-            })
+            }.Where(t => !(water && t.Item4 == "vat")))
             {
                 <div class="col-lg-4">
                     <h3 class="h6 mt-2">@title</h3>
@@ -129,7 +141,7 @@
                             <tr title="@Source(p)">
                                 <td class="text-nowrap">@BillsFormat.Date(p.From)</td>
                                 <td class="text-nowrap">@Until(p)</td>
-                                <td class="text-end">@p.Value.ToString("0.###")@if (p.Entered) {<span class="badge text-bg-info ms-1">Entered</span>}</td>
+                                <td class="text-end">@p.Value.ToString("0.###")@if (p.Entered) {<span class="badge text-bg-info ms-1">Entered</span>}@if (p.Carried) {<span class="badge text-bg-secondary ms-1">Carried on</span>}</td>
                             </tr>
                         }
                         </tbody>
@@ -146,7 +158,7 @@
                 {
                     var rate = use.Rate;
                     <li>
-                        @(RateRules.Name(rate.Kind)[..1].ToUpperInvariant() + RateRules.Name(rate.Kind)[1..]) of @Value(rate.Kind, rate.Value) from @BillsFormat.Date(rate.From):
+                        @Kind(rate.Kind) of @RateRules.Show(rate.Utility, rate.Kind, rate.Value) from @BillsFormat.Date(rate.From):
                         @(use.DaysUsed > 0 ? $"used for {BillsFormat.Plural(use.DaysUsed, "day", "days")}." : "not used, as statements cover its days.")
                         <a asp-page="Rate" asp-route-id="@rate.Id" class="ms-1" title="Edit or delete it"><i class="bi bi-pencil"></i></a>
                         @foreach (var d in use.Differences)
@@ -160,20 +172,25 @@
             </ul>
         }
 
-        @if (view.HasAccount)
+        @if (hasAccount)
         {
             <details class="mt-3" open="@(postedRate || postedTariff || utility.Gaps.Any(g => g.SinceStatements) ? "open" : null)">
                 <summary>Enter a rate or tariff by hand</summary>
                 <p class="small text-body-secondary mt-2">For days no statement covers yet, such as a new tariff's first month. A rate
-                    applies from its date until the next one of its kind; where a statement covers a day, its rate is used.</p>
-                <form method="post" asp-page-handler="AddRate" class="row g-2 align-items-end mb-3" data-add-rate="@utility.Utility">
+                    applies from its date until the next one of its kind; where a statement covers a day, its rate is used.
+                    @if (water) { <text>Water's rates carry on to 31 March after the last statement; one entered here wins over those. A standing charge is entered as the year's amount.</text> }</p>
+                <form method="post" asp-page-handler="AddRate" class="row g-2 align-items-end mb-3" data-add-rate="@utility.Utility@(utility.Service is { } sv ? $"-{sv}" : "")">
                     <input type="hidden" name="NewRate.Utility" value="@utility.Utility" />
+                    @if (utility.Service is { } service)
+                    {
+                        <input type="hidden" name="NewRate.Service" value="@service" />
+                    }
                     <div class="col-sm-3">
                         <label class="form-label" for="rate-kind-@utility.Utility">Rate</label>
                         <select class="form-select" id="rate-kind-@utility.Utility" name="NewRate.Kind">
-                            @foreach (var kind in Enum.GetValues<RateKind>())
+                            @foreach (var kind in RateRules.KindsOf(utility.Utility))
                             {
-                                <option value="@kind" selected="@(postedRate && Model.NewRate.Kind == kind)">@(RateRules.Name(kind)[..1].ToUpperInvariant() + RateRules.Name(kind)[1..]) (@RateRules.Limits(kind).Unit)</option>
+                                <option value="@kind" selected="@(postedRate && Model.NewRate.Kind == kind)">@Kind(kind) (@RateRules.Limits(kind, utility.Utility).Unit)</option>
                             }
                         </select>
                     </div>
@@ -187,6 +204,8 @@
                     </div>
                     <div class="col-sm-auto"><button type="submit" class="btn btn-primary">Add rate</button></div>
                 </form>
+                @if (tariffsHere)
+                {
                 <form method="post" asp-page-handler="AddTariff" class="row g-2 align-items-end" data-add-tariff="@utility.Utility">
                     <input type="hidden" name="NewTariff.Utility" value="@utility.Utility" />
                     <div class="col-sm-3">
@@ -207,6 +226,7 @@
                     </div>
                     <div class="col-sm-auto"><button type="submit" class="btn btn-outline-primary">Add tariff</button></div>
                 </form>
+                }
             </details>
         }
 

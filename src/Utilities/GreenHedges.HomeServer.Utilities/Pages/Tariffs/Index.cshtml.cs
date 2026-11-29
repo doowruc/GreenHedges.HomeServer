@@ -29,10 +29,10 @@ public class IndexModel(AppDbContext db, TariffRates rates, StatementImporter im
 
     public async Task<IActionResult> OnPostAddRateAsync()
     {
-        Posted = $"rate-{NewRate.Utility}";
+        Posted = $"rate-{NewRate.Utility}-{NewRate.Service}";
         ModelState.Remove("NewTariff.Name");
         ModelState.Remove("NewTariff.StartsOn");
-        if (await RateRules.AccountIdAsync(db) is not { } accountId)
+        if (await RateRules.AccountIdAsync(db, NewRate.Utility) is not { } accountId)
             ModelState.AddModelError(string.Empty, "Import a statement first: rates are entered for its account.");
         else
             await RateRules.CheckAsync(db, accountId, NewRate, null, ModelState, nameof(NewRate));
@@ -40,11 +40,11 @@ public class IndexModel(AppDbContext db, TariffRates rates, StatementImporter im
 
         db.EnteredRates.Add(new EnteredRate
         {
-            AccountId = (await RateRules.AccountIdAsync(db))!.Value,
-            Utility = NewRate.Utility, Kind = NewRate.Kind, From = NewRate.From!.Value, Value = NewRate.Value!.Value
+            AccountId = (await RateRules.AccountIdAsync(db, NewRate.Utility))!.Value,
+            Utility = NewRate.Utility, Service = NewRate.Service, Kind = NewRate.Kind, From = NewRate.From!.Value, Value = NewRate.Value!.Value
         });
         await db.SaveChangesAsync();
-        TempData["Message"] = $"Added the {NewRate.Utility.ToString().ToLowerInvariant()} {RateRules.Name(NewRate.Kind)} from {BillsFormat.Date(NewRate.From!.Value)}.";
+        TempData["Message"] = $"Added the {RateRules.Describe(NewRate.Utility, NewRate.Service, NewRate.Kind)} from {BillsFormat.Date(NewRate.From!.Value)}.";
         return RedirectToPage();
     }
 
@@ -53,7 +53,7 @@ public class IndexModel(AppDbContext db, TariffRates rates, StatementImporter im
         Posted = $"tariff-{NewTariff.Utility}";
         ModelState.Remove("NewRate.From");
         ModelState.Remove("NewRate.Value");
-        var accountId = await RateRules.AccountIdAsync(db);
+        var accountId = await RateRules.AccountIdAsync(db, NewTariff.Utility);
         if (accountId is null) ModelState.AddModelError(string.Empty, "Import a statement first: tariffs are entered for its account.");
         RateRules.Check(NewTariff, ModelState, nameof(NewTariff));
         if (!ModelState.IsValid) return await PageAsync();

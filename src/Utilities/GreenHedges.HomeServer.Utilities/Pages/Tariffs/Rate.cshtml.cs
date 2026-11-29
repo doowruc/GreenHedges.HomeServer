@@ -17,7 +17,7 @@ public class RateModel(AppDbContext db) : PageModel
     public async Task<IActionResult> OnGetAsync(int id)
     {
         var rate = await db.EnteredRates.Where(r => r.Id == id)
-            .Select(r => new RateInput { Utility = r.Utility, Kind = r.Kind, From = r.From, Value = r.Value, RowVersion = r.RowVersion })
+            .Select(r => new RateInput { Utility = r.Utility, Service = r.Service, Kind = r.Kind, From = r.From, Value = r.Value, RowVersion = r.RowVersion })
             .FirstOrDefaultAsync();
         if (rate is null) return NotFound();
         Rate = rate;
@@ -28,7 +28,7 @@ public class RateModel(AppDbContext db) : PageModel
     {
         var existing = await db.EnteredRates.FirstOrDefaultAsync(r => r.Id == id);
         if (existing is null) return NotFound();
-        (Rate.Utility, Rate.Kind) = (existing.Utility, existing.Kind);
+        (Rate.Utility, Rate.Service, Rate.Kind) = (existing.Utility, existing.Service, existing.Kind);
 
         await RateRules.CheckAsync(db, existing.AccountId, Rate, id, ModelState, nameof(Rate));
         if (!ModelState.IsValid) return Page();
@@ -46,7 +46,7 @@ public class RateModel(AppDbContext db) : PageModel
             return Page();
         }
 
-        TempData["Message"] = $"Updated the {existing.Utility.ToString().ToLowerInvariant()} {RateRules.Name(existing.Kind)} from {BillsFormat.Date(existing.From)}.";
+        TempData["Message"] = $"Updated the {RateRules.Describe(existing.Utility, existing.Service, existing.Kind)} from {BillsFormat.Date(existing.From)}.";
         return RedirectToPage("Index");
     }
 

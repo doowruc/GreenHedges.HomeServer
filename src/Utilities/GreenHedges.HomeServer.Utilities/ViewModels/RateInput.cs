@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using GreenHedges.HomeServer.Utilities.Models;
+using GreenHedges.HomeServer.Utilities.Services.Statements;
 
 namespace GreenHedges.HomeServer.Utilities.ViewModels;
 
@@ -9,6 +10,9 @@ public class RateInput
     public UtilityType Utility { get; set; }
 
     public RateKind Kind { get; set; }
+
+    /// <summary>Water: tap water or waste water; null for energy.</summary>
+    public ChargeService? Service { get; set; }
 
     [Required(ErrorMessage = "Enter the date it applies from.")]
     [Display(Name = "From")]

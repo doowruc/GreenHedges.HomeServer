@@ -53,11 +53,18 @@ public sealed record UtilityCostsResult(UtilityType Utility, List<MonthCost> Mon
 public static class UtilityCosts
 {
     public static UtilityCostsResult Work(UtilityType utility, IReadOnlyList<ReadingRow> readings, IEnumerable<StatementContents> statements,
-        UtilityRates rates)
+        UtilityRates rates) => Work(utility, readings, statements, [rates]);
+
+    /// <summary>
+    /// A utility's costs from its rates: energy's one set, or water's for each service. A water day's units cost tap
+    /// water's unit rate, plus waste water's on its share of them; both standing charges are added.
+    /// </summary>
+    public static UtilityCostsResult Work(UtilityType utility, IReadOnlyList<ReadingRow> readings, IEnumerable<StatementContents> statements,
+        IReadOnlyList<UtilityRates> rates)
     {
         var billed = new Dictionary<DateOnly, (decimal Charges, decimal Credits)>();
         var energyDays = new HashSet<DateOnly>();
-        var vat = Lookup(rates.Vat);
+        var vat = Lookup(rates[0].Vat);
         foreach (var line in statements.SelectMany(s => s.Charges).Where(c => c.Utility == utility))
         {
             if (ChargeDays.Of(line) is not { } days) continue;
@@ -71,9 +78,17 @@ public static class UtilityCosts
             }
         }
 
-        var unitRate = Lookup(rates.UnitRates);
-        var standing = Lookup(rates.StandingCharges);
-        var calorific = Lookup(rates.CalorificValues, carryOn: true);
+        // Each service's unit rate on its share of the units (tap water's all of them, waste water's the share it's
+        // charged on), and its standing charge: a day without any of them has no figure.
+        var services = rates.Select(r => (
+            UnitRate: Lookup(r.UnitRates),
+            Standing: Lookup(r.StandingCharges),
+            Share: r.Service == ChargeService.WasteWater ? Lookup(r.ReturnToSewer ?? [], carryOn: true) : (Func<DateOnly, decimal?>)(_ => 100m))).ToList();
+        Func<DateOnly, decimal?> unitRate = day => services.Aggregate((decimal?)0m,
+            (sum, s) => sum is { } t && s.UnitRate(day) is { } rate && s.Share(day) is { } share ? t + rate * share / 100 : null);
+        Func<DateOnly, decimal?> standing = day => services.Aggregate((decimal?)0m,
+            (sum, s) => sum is { } t && s.Standing(day) is { } perDay ? t + perDay : null);
+        var calorific = Lookup(rates[0].CalorificValues, carryOn: true);
         var calculated = new Dictionary<DateOnly, (decimal? Cost, decimal Units)>();
         foreach (var row in readings)
         {

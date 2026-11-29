@@ -224,8 +224,14 @@ public class EnteredRate : AuditedEntity
 
     public DateOnly From { get; set; }
 
-    /// <summary>Pence per kWh, pence per day, or a percentage, by <see cref="Kind"/>.</summary>
+    /// <summary>
+    /// Pence per unit (kWh or m³), pence per day, or a percentage, by <see cref="Kind"/>; a water standing charge in
+    /// pounds a year (as the supplier publishes it), used as each half-year's daily share.
+    /// </summary>
     public decimal Value { get; set; }
+
+    /// <summary>Water: tap water or waste water; null for energy.</summary>
+    public ChargeService? Service { get; set; }
 }
 
 /// <summary>A tariff entered by hand, as a statement's header would give it, with the start it doesn't print.</summary>
