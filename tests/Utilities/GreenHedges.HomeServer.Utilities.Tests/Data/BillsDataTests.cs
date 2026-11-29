@@ -84,6 +84,34 @@ public class BillsDataTests : DatabaseTest
     }
 
     [DatabaseFact]
+    public async Task A_statements_tariffs_and_vat_are_the_users_and_go_with_it()
+    {
+        await using (var db = Db())
+        {
+            var statement = NewStatement();
+            statement.Tariffs.Add(new StatementTariffEntry { Utility = UtilityType.Gas, Name = "Example", Ends = To, ExitFee = 75m });
+            statement.VatRates.Add(new StatementVatRate { Rate = 5m, Amount = 1.23m });
+            statement.VatChanges.Add(new StatementVatChange { Utility = UtilityType.Electricity, On = From, Rate = 0m });
+            await AddAccountAsync(db, statement);
+        }
+
+        await using (var other = TestDatabase.As(NewUser()))
+        {
+            Assert.False(await other.StatementTariffs.AnyAsync());
+            Assert.False(await other.StatementVatRates.AnyAsync());
+            Assert.False(await other.StatementVatChanges.AnyAsync());
+        }
+
+        await using var check = Db();
+        Assert.Equal((75m, 5m, 0m), (await check.StatementTariffs.Select(t => t.ExitFee).SingleAsync(),
+            await check.StatementVatRates.Select(v => v.Rate).SingleAsync(), await check.StatementVatChanges.Select(v => v.Rate).SingleAsync()));
+        await check.Statements.ExecuteDeleteAsync();
+        Assert.False(await check.StatementTariffs.AnyAsync());
+        Assert.False(await check.StatementVatRates.AnyAsync());
+        Assert.False(await check.StatementVatChanges.AnyAsync());
+    }
+
+    [DatabaseFact]
     public async Task Lines_keep_their_kinds_utilities_and_figures()
     {
         await using (var db = Db()) await AddAccountAsync(db, NewStatement());
