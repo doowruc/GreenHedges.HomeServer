@@ -7,7 +7,10 @@ namespace GreenHedges.HomeServer.Utilities.Services.Bills;
 
 /// <summary>The rates over time, worked out from the imported statements (<see cref="TariffHistory"/>).</summary>
 /// <param name="Statements">How many statements they come from.</param>
-/// <param name="WithoutHeaders">Statements imported before their tariffs and VAT were kept: read them again for those.</param>
+/// <param name="WithoutHeaders">
+/// Statements imported before their tariffs and VAT were kept: read them again for those. One with none of what a
+/// header gives (VAT, a tariff, or water's waste water share), as a water statement has no VAT or tariff.
+/// </param>
 /// <param name="HasAccount">Whether there's an account to enter rates for (made by the first import).</param>
 /// <param name="Contents">The statements as they were read, for working out costs.</param>
 public sealed record TariffRatesView(List<UtilityRates> Utilities, int Statements, int WithoutHeaders, bool HasAccount,
@@ -25,7 +28,7 @@ public class TariffRates(AppDbContext db, TimeProvider time)
         var statements = await db.Statements
             .Select(s => new
             {
-                s.Account!.Supplier, s.StatementDate, s.CoveringFrom, s.CoveringTo,
+                s.Account!.Supplier, s.StatementDate, s.CoveringFrom, s.CoveringTo, s.ReturnToSewer,
                 Lines = s.Lines.OrderBy(l => l.Position).AsQueryable().Select(charge).ToList(),
                 Tariffs = s.Tariffs.Select(t => new StatementTariff(t.Utility, t.Name, t.Ends, t.ExitFee)).ToList(),
                 Vat = s.VatRates.Select(v => new StatementVat(v.Rate, v.Amount)).ToList(),
@@ -35,7 +38,7 @@ public class TariffRates(AppDbContext db, TimeProvider time)
             .ToListAsync();
 
         var contents = statements.Select(s => new StatementContents(s.Supplier, s.StatementDate, s.CoveringFrom, s.CoveringTo,
-            s.Tariffs, s.Lines, new Dictionary<UtilityType, decimal>(), s.Vat, s.VatChanges)).ToList();
+            s.Tariffs, s.Lines, new Dictionary<UtilityType, decimal>(), s.Vat, s.VatChanges, ReturnToSewer: s.ReturnToSewer)).ToList();
 
         var enteredRates = await db.EnteredRates
             .Select(r => new EnteredRateInfo(r.Id, r.Utility, r.Kind, r.From, r.Value)).ToListAsync();
@@ -44,6 +47,6 @@ public class TariffRates(AppDbContext db, TimeProvider time)
         var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
 
         return new TariffRatesView(TariffHistory.Work(contents, today, enteredRates, enteredTariffs), statements.Count,
-            statements.Count(s => s.Vat.Count == 0), await db.Accounts.AnyAsync(), contents);
+            statements.Count(s => s.Vat.Count == 0 && s.Tariffs.Count == 0 && s.ReturnToSewer is null), await db.Accounts.AnyAsync(), contents);
     }
 }

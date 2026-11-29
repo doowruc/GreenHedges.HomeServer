@@ -268,4 +268,16 @@ public class TariffsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         await using var check = Db();
         Assert.Equal((1, 1), (await check.EnteredRates.CountAsync(), await check.EnteredTariffs.CountAsync()));
     }
+
+    [DatabaseFact]
+    public async Task Water_statements_which_have_no_vat_or_tariff_arent_counted_as_imported_without_them()
+    {
+        var client = app.ClientFor(UserId);
+        await ImportAsync(client, ("march.pdf", Pdf(Statement2024())), ("water.pdf", TestWaterStatement.Pdf(TestWaterStatement.AprilSpanning())));
+
+        var page = await client.GetAsync("/Tariffs");
+
+        Assert.Contains("Worked out from 2 statements", page.Text);
+        Assert.DoesNotContain("data-without-headers", page.Html);
+    }
 }
