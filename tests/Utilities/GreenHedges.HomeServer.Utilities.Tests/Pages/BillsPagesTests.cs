@@ -96,6 +96,19 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
     }
 
     [DatabaseFact]
+    public async Task A_statement_with_no_payments_is_listed_with_nothing_paid()
+    {
+        var client = app.ClientFor(UserId);
+        await ImportAsync(client, await UploadAsync(client, ("march.pdf", Pdf(Lines(Header(), Gas2024, Electricity2024, Totals2024)))));
+
+        var list = await client.GetAsync("/Bills");
+
+        Assert.Equal(HttpStatusCode.OK, list.Status);
+        var row = Regex.Matches(list.Html, "<tr>(.*?)</tr>", RegexOptions.Singleline).Select(m => Squash(m.Groups[1].Value).Trim()).Last();
+        Assert.Equal("5 Apr 2030 5 Mar 2030 to 4 Apr 2030 £25.48 £75.85 £5.07 £106.40", row);
+    }
+
+    [DatabaseFact]
     public async Task Importing_the_same_statements_again_leaves_them_alone()
     {
         var client = app.ClientFor(UserId);
