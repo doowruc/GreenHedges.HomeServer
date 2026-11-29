@@ -80,7 +80,7 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
     }
 
     [DatabaseFact]
-    public async Task The_bills_list_adds_up_each_statement_newest_first()
+    public async Task The_bills_list_adds_up_each_statement_newest_first_with_its_total_a_week()
     {
         var client = app.ClientFor(UserId);
         await ImportAsync(client, await UploadAsync(client, ("march.pdf", March), ("april.pdf", April)));
@@ -90,8 +90,8 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
         var rows = Regex.Matches(list.Html, "<tr>(.*?)</tr>", RegexOptions.Singleline).Select(m => Squash(m.Groups[1].Value).Trim()).Skip(1).ToList();
         Assert.Equal(
         [
-            "5 May 2030 5 Apr 2030 to 4 May 2030 £13.48 £76.10 £4.48 £94.06 £150.00",
-            "5 Apr 2030 5 Mar 2030 to 4 Apr 2030 £25.48 £75.85 £5.07 £106.40 £150.00"
+            "5 May 2030 5 Apr 2030 to 4 May 2030 £13.48 £76.10 £4.48 £94.06 £22.70 £150.00",
+            "5 Apr 2030 5 Mar 2030 to 4 Apr 2030 £25.48 £75.85 £5.07 £106.40 £24.83 £150.00"
         ], rows);
     }
 
@@ -105,7 +105,7 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
 
         Assert.Equal(HttpStatusCode.OK, list.Status);
         var row = Regex.Matches(list.Html, "<tr>(.*?)</tr>", RegexOptions.Singleline).Select(m => Squash(m.Groups[1].Value).Trim()).Last();
-        Assert.Equal("5 Apr 2030 5 Mar 2030 to 4 Apr 2030 £25.48 £75.85 £5.07 £106.40", row);
+        Assert.Equal("5 Apr 2030 5 Mar 2030 to 4 Apr 2030 £25.48 £75.85 £5.07 £106.40 £24.83", row);
     }
 
     [DatabaseFact]

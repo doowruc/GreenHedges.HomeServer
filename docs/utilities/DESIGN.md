@@ -269,7 +269,8 @@ statement is missing (its estimates were cancelled by a later one, so billed sho
 
 ### Pages
 
-- **Bills** (step 7): the statements, newest first (statement date, period, gas, electricity, VAT, total, paid), each
+- **Bills** (step 7): the statements, newest first (statement date, period, gas, electricity, VAT, total, the total a
+  week over the days it covers read to read, paid), each
   with a page of its lines by fuel and its payments, its PDF to download, and delete (it can be imported again).
   **Import statements** from here.
 - **Tariffs** (step 8a): per utility, the tariffs and the statement periods that name them, the unit rates, standing
