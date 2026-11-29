@@ -117,7 +117,9 @@ GreenHedges.HomeServer.Utilities/
 - **The chart** plots units a day at each reading's date (water in litres), and the trendline is fitted against the
   date (`DateOnly.DayNumber`, scaled to -1..1 before fitting: day numbers to the 8th power would swamp a double). No
   chart, and no Chart.js on the page, with fewer than two daily figures.
-- Format text outside a request with en-GB explicitly: CI runs in US English.
+- Format text outside a request with en-GB explicitly: CI runs in US English. And en-GB's month names differ by
+  platform: on Linux (CI, the server) September is "Sept", on macOS "Sep". A test that expects a formatted date
+  builds it with the app's own formatting (e.g. `BillsFormat.Date`), never hard-coded.
 - **Backups, alerts, heartbeat** as the other web apps', through Common (`AddBackups<SqlServerBackupSource>`,
   `AddAlerting`, `AddHeartbeat`) with `CollectorIdentity("Utilities")`: the backup's database is
   `ConnectionStrings:Utilities`, its file `utilities-latest.bak`, the off-site prefix `utilities`. All off until

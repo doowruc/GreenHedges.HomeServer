@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using GreenHedges.HomeServer.Utilities.Models;
+using GreenHedges.HomeServer.Utilities.Services.Bills;
 using GreenHedges.HomeServer.Utilities.Services.Statements;
 using GreenHedges.HomeServer.Utilities.Tests.Infrastructure;
 using static GreenHedges.HomeServer.Utilities.Tests.Infrastructure.TestStatement;
@@ -282,7 +283,8 @@ public class BillsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
         foreach (var expected in new[]
         {
             "2 Nov 2030 to 1 Apr 2031 Usage charge 49.72 m³ at 229.48p Reads: 1,000 (estimated, 2 Nov 2030) £114.10",
-            "1 Apr 2031 to 30 Sep 2031 Standing charge 183 days at 16.393p £30.00",
+            // On Linux, en-GB abbreviates September "Sept" ("Sep" on macOS): the app's own format, not a hard-coded one.
+            $"{BillsFormat.Dates(new DateOnly(2031, 4, 1), new DateOnly(2031, 9, 30))} Standing charge 183 days at 16.393p £30.00",
             "Charges, excluding VAT £390.31 VAT £0.00 Total £390.31"
         })
             Assert.True(page.Contains(expected, StringComparison.Ordinal), $"Not found: \"{expected}\" in: {page[page.IndexOf("Water:", StringComparison.Ordinal)..]}");
