@@ -60,7 +60,11 @@ GreenHedges.HomeServer.Utilities/
                reading and planning are pure, unit tested),
                PolynomialTrend (a least-squares polynomial fit; pure, unit tested), UtilityChart (a utility's chart
                data as JSON: units a day by date and the order 4 trendline; and each month over the years),
-               MonthlyUsage (units a day for each calendar month of each year; pure, unit tested)
+               MonthlyUsage (units a day for each calendar month of each year; pure, unit tested),
+               Statements/ (reading the energy statement PDFs: StatementText (PdfPig: words to lines, left of a
+               cut-off), IStatementParser per supplier (BritishGasStatementParser), StatementChecks (each fuel's
+               lines must add up to its total; per-line rounding only warns), StatementReader (all three for a
+               PDF); the parsing and checks pure, unit tested)
   Data/        AppDbContext (per-user query filters; AuditedDbContext from Common.Web), DesignTimeDbContextFactory, Migrations/
   Monitoring/  AppHealth (database probes; the heartbeat source), UtilitiesAlertMonitor (database, and Common's
                BackupMonitor for backups and off-site copies), UtilitiesAlertOptions
@@ -115,5 +119,11 @@ GreenHedges.HomeServer.Utilities/
   the sheet (a new one, at 0, where the reading falls); one with meters only gains readings on new dates that fit the
   meter their date belongs to. The preview compares units a day with the sheet's own Units/Day. It's all one
   `SaveChanges`. Log counts only.
+- **Statements** (`Services/Statements/`; the layout and its quirks: the design notes, "The statements"): a charge
+  starts with a date or a range (its end date starts the next line) and ends with an amount, `CR` a credit (stored
+  negative); energy runs read to read, a standing charge counts both ends. Statements are a ledger: cancellations and
+  revisions add up, nothing replaces. A statement is refused unless each fuel's lines add up to its total to the
+  penny; a line's quantity × rate more than 2p out, or a gas calorific value worked out from its kWh more than 0.5%
+  from the printed one, is only a warning (they're printed rounded). Gas uses the worked-out calorific value.
 - **Never commit the real spreadsheet or a bill,** or put their figures in tests: `TestWorkbook` builds made-up
-  sheets in code.
+  sheets in code, and `TestStatement` made-up statements (as lines, or as PDFs).

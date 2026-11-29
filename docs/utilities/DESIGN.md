@@ -131,6 +131,8 @@ machine-made, with real text, and laid out the same way since 2024. Checked agai
   `* The VAT rate changed to 0% on 01 Oct 26`. "Price" there includes VAT: the unit rate and standing charge can stay
   the same. VAT differs by fuel: electricity went to 0% in late 2026 while gas stayed at 5%.
 - **Credits** ("Peak Save" and the like) are dated lines under "Adjustments before VAT", on electricity.
+- **Payments** are the lines under "Payments": a payment received (`CR`) or a refund paid out (no `CR`). They're for
+  the account, not a fuel.
 - **Revisions** come in two forms: before 2026, `Cancelled energy charge from previous statement(s) … CR` and
   `Cancelled standing charge …` lines followed by a `Revised charge based on meter read`; from 2026, the whole period
   is charged again and one `Revised charges from previous statement(s) … CR` line takes off what was charged before,
@@ -142,7 +144,9 @@ machine-made, with real text, and laid out the same way since 2024. Checked agai
 - **The header** gives the period (`Covering: 5 Mar 2030 - 4 Apr 2030`), the statement date, and for each fuel the
   tariff's name, end date and exit fee. It doesn't give the rates; the charge lines do. The statement number is only in
   the file's name, so a statement is known by its date and period.
-- Text is normalised (NFKC): "calorific" comes out with an `ﬁ` ligature.
+- Text is normalised (NFKC): "calorific" comes out with an `ﬁ` ligature, "tariff" with `ﬀ`.
+- **The sidebar** starts at about 420 points across the page (598 wide) on the first page and 433 on the others; the
+  charges never start right of about 380, so the parser cuts at 400.
 
 **The check that makes it safe:** each fuel's lines must add up to its total, to the penny, or the statement is
 refused with what didn't add up. Two years of statements all pass.
@@ -159,8 +163,10 @@ refused with what didn't add up. Two years of statements all pass.
 [PdfPig](https://github.com/UglyToad/PdfPig) (Apache 2.0, pure .NET, nothing to install on the server) gives each
 word and where it is. `StatementText` turns a PDF into lines (words grouped by baseline, left to right, normalised),
 keeping only words left of a cut-off the parser gives it; `IStatementParser`, one per supplier, knows its layout (the
-cut-off that drops its sidebar) and turns the lines into a statement, and is where a water supplier's goes later. The parsers are pure and unit tested on made-up lines; `StatementText` is tested on a PDF the
-test builds in code (PdfPig writes them too). **No real statement, or its figures, goes in the repository.**
+cut-off that drops its sidebar) and turns the lines into a statement, and is where a water supplier's goes later.
+`StatementChecks` then checks it, whoever sent it, and `StatementReader` does all three for a PDF. The parsers are
+pure and unit tested on made-up lines; `StatementText` and the whole reading are tested on PDFs the tests build in
+code (PdfPig writes them too). **No real statement, or its figures, goes in the repository.**
 
 ### Data model
 
@@ -172,7 +178,7 @@ test builds in code (PdfPig writes them too). **No real statement, or its figure
 | `VatRate` | Belongs to an account, for one utility: from date and percentage |
 | `CalorificValue` | Belongs to an account: the dates a gas charge covered, the value printed and the value worked out from its kWh |
 | `Statement` | Belongs to an account: statement date, covering from and to (unique together per account), each fuel's total, the VAT, the total, the PDF itself (`varbinary`, about 200 KB, so it can be read again by a better parser) and its file name |
-| `StatementLine` | Belongs to a statement: utility (none for a payment), kind (energy, standing charge, credit, cancelled, revised, payment), from and to dates, quantity (kWh or days), rate, the amount (signed: credits negative), and for energy the start and end reads (each actual or estimated) and gas m³ and calorific value; the text as printed |
+| `StatementLine` | Belongs to a statement: utility (none for a payment), kind (energy, standing charge, cancellation, credit, payment, or other: one the parser didn't know, counted and flagged), from and to dates, quantity (kWh or days), rate, the amount (signed: credits negative), and for energy the start and end reads (each actual or estimated) and gas m³ and calorific value; the text as printed |
 
 ### Import
 
