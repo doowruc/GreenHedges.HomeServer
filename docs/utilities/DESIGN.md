@@ -118,14 +118,18 @@ machine-made, with real text, and laid out the same way since 2024. Checked agai
 
 - **The page has a sidebar** ("Did you know?", usage comparisons) on the right whose text sits on the same lines as the
   charges. Words are read with their positions and anything right of the charges' column is dropped.
-- **A charge** starts with a date or a date range (`01 Oct 26 -` on one line, `01 Nov 26` on the next) and ends with
+- **A charge** starts with a date or a date range (`05 Mar 30 -` on one line, `04 Apr 30` on the next) and ends with
   an amount, `CR` for a credit. The lines after it without an amount are its details:
-  - energy: `412.3 kWh at 4.321p per kWh`, and for gas `Calculated for 37.1 gas units at 39.2 calorific value`;
-  - the meter reads: `1234.5 - Actual read 01 Oct 26` (or `Estimated`, or `Initial`);
-  - standing charge: `Calculated for 31 days at 25.123p per day`.
-- **Price and VAT changes** split a charge at the change, marked `*` with `*Your price changed on 02 August` or
-  `* The VAT rate changed to 0% on 01 Oct 26`. VAT differs by fuel: electricity went to 0% in late 2026 while gas stayed
-  at 5%.
+  - energy: `415.2 kWh at 4.321p per kWh`, and for gas `Calculated for 37.1 gas units at 39.4 calorific value`;
+  - the meter reads: `1234.5 - Actual read 05 Mar 30` (or `Estimated`, or `Initial`);
+  - standing charge: `Calculated for 30 days at 25.123p per day`.
+- **Their dates mean different things.** An energy line runs **read to read**: `05 Mar 30 - 04 Apr 30` is what was
+  used between the reads on those dates, so its days are 5 March to 3 April and the 4th belongs to the next line. A
+  standing charge line counts **both ends**: `06 Mar 30 - 04 Apr 30` is 30 days. (Checked: on a statement where VAT
+  changed on the 1st, its VAT is exactly the old rate on everything but the one standing charge day on the 1st.)
+- **Price and VAT changes** split a charge at the change, marked `*` with `*Your price changed on 15 March` or
+  `* The VAT rate changed to 0% on 01 Oct 26`. "Price" there includes VAT: the unit rate and standing charge can stay
+  the same. VAT differs by fuel: electricity went to 0% in late 2026 while gas stayed at 5%.
 - **Credits** ("Peak Save" and the like) are dated lines under "Adjustments before VAT", on electricity.
 - **Revisions** come in two forms: before 2026, `Cancelled energy charge from previous statement(s) … CR` and
   `Cancelled standing charge …` lines followed by a `Revised charge based on meter read`; from 2026, the whole period
@@ -135,21 +139,27 @@ machine-made, with real text, and laid out the same way since 2024. Checked agai
 - **Totals:** each fuel has `Total gas costs (excl. VAT)` (or `excluding VAT`), which can itself be a credit. Before
   2026 the statement ends with one `Total VAT at 5%` and the total including VAT; from 2026, totals are excluding VAT
   and the summary shows VAT by rate (`VAT at 5%`, `VAT at 0%`).
-- **The header** gives the period (`Covering: 1 Oct 2026 - 1 Nov 2026`), the statement date, and for each fuel the
+- **The header** gives the period (`Covering: 5 Mar 2030 - 4 Apr 2030`), the statement date, and for each fuel the
   tariff's name, end date and exit fee. It doesn't give the rates; the charge lines do. The statement number is only in
   the file's name, so a statement is known by its date and period.
 - Text is normalised (NFKC): "calorific" comes out with an `ﬁ` ligature.
 
 **The check that makes it safe:** each fuel's lines must add up to its total, to the penny, or the statement is
-refused with what didn't add up. Two years of statements all pass. As well: kWh × rate and days × rate must match each
-line's amount within a penny, and gas kWh must match m³ × 1.02264 × the calorific value ÷ 3.6.
+refused with what didn't add up. Two years of statements all pass.
+
+**Checks that only warn** (in the preview), as the statement prints its quantities rounded:
+- kWh × rate and days × rate against the line's amount: two years of statements are all within 1.5p, so more than 2p
+  is flagged.
+- Gas: the printed calorific value is rounded to one place, so m³ × 1.02264 × it ÷ 3.6 misses the billed kWh by up to
+  0.25%. The billed kWh is what counts; the calorific value used is worked out from it (kWh × 3.6 ÷ (m³ × 1.02264)),
+  and flagged if more than 0.5% from the printed one.
 
 ### Reading a PDF
 
 [PdfPig](https://github.com/UglyToad/PdfPig) (Apache 2.0, pure .NET, nothing to install on the server) gives each
-word and where it is. `StatementText` turns a PDF into lines (words grouped by baseline, left to right, the sidebar
-dropped, normalised); `IStatementParser`, one per supplier, turns the lines into a statement, and is where a water
-supplier's goes later. The parsers are pure and unit tested on made-up lines; `StatementText` is tested on a PDF the
+word and where it is. `StatementText` turns a PDF into lines (words grouped by baseline, left to right, normalised),
+keeping only words left of a cut-off the parser gives it; `IStatementParser`, one per supplier, knows its layout (the
+cut-off that drops its sidebar) and turns the lines into a statement, and is where a water supplier's goes later. The parsers are pure and unit tested on made-up lines; `StatementText` is tested on a PDF the
 test builds in code (PdfPig writes them too). **No real statement, or its figures, goes in the repository.**
 
 ### Data model
@@ -158,9 +168,9 @@ test builds in code (PdfPig writes them too). **No real statement, or its figure
 |---|---|
 | `Account` | The root for bills: `IUserOwned`. **Supplier** (an enum, stored as text, which picks the parser), the utilities it covers, an optional account number (in the database only) |
 | `Tariff` | Belongs to an account, for one utility: name, starts on (entered, or the first statement that names it; editable), optional ends on and exit fee |
-| `Rate` | Belongs to an account, for one utility: **from** date, unit rate (p per kWh) and standing charge (p per day), both `decimal(9,3)`; it runs until the next one. Source: entered or a statement, and the statement that confirmed it |
+| `Rate` | Belongs to an account, for one utility: **kind** (unit rate in p per kWh, or standing charge in p per day), **from** date and value (`decimal(9,3)`); it runs until the next of its kind. The two kinds are separate as their lines' dates differ and either can change alone. Source: entered or a statement, and the statement that confirmed it |
 | `VatRate` | Belongs to an account, for one utility: from date and percentage |
-| `CalorificValue` | Belongs to an account: the dates a gas charge covered and its calorific value |
+| `CalorificValue` | Belongs to an account: the dates a gas charge covered, the value printed and the value worked out from its kWh |
 | `Statement` | Belongs to an account: statement date, covering from and to (unique together per account), each fuel's total, the VAT, the total, the PDF itself (`varbinary`, about 200 KB, so it can be read again by a better parser) and its file name |
 | `StatementLine` | Belongs to a statement: utility (none for a payment), kind (energy, standing charge, credit, cancelled, revised, payment), from and to dates, quantity (kWh or days), rate, the amount (signed: credits negative), and for energy the start and end reads (each actual or estimated) and gas m³ and calorific value; the text as printed |
 
@@ -168,7 +178,8 @@ test builds in code (PdfPig writes them too). **No real statement, or its figure
 
 Several PDFs at once (the first time, two years' worth). Too big for the sheet import's way of carrying the file in
 the preview's form, so the upload saves them as pending (`StatementUpload`: the user, the PDF, when; deleted on import
-or cancel, or after a day), and the preview and import work from those.
+or cancel, and any left over cleared at the next upload, so there's still no scheduled job), and the preview and
+import work from those.
 
 The preview shows, per PDF: the period, each fuel's lines and total and whether they add up; a statement already in
 (same date and period) as already in; one that can't be read, or doesn't add up, as refused, with why. Then:
@@ -185,11 +196,12 @@ It imports the statements that pass, and what they imply, in one `SaveChanges`. 
 
 Worked out, never stored, in a pure service with unit tests:
 
-- **Calculated:** each reading's units (gas: m³ to kWh with the calorific value for those days; after the last
-  statement, the latest one) are spread evenly over its days; each day costs its share of units × the unit rate that
+- **Calculated:** each reading's units (gas: m³ to kWh with the worked-out calorific value for those days; after the
+  last statement, the latest one) are spread evenly over its days, read to read as the statements do; each day costs its share of units × the unit rate that
   day, plus the standing charge, plus VAT at that day's rate. A day with no rate has no figure, and the page says which
   dates need a rate. Credits can't be calculated, so they appear only as billed.
-- **Billed:** each statement line spread over its dates (a credit on its day), so cancellations and revisions land on
+- **Billed:** each statement line spread over its days (energy read to read, standing charges both ends, a credit on
+  its day), so cancellations and revisions land on
   the days they correct; VAT at the rate for each day, as statements before 2026 don't split it by fuel; each
   statement's own VAT is shown beside it to check.
 - **By month and by statement period**, billed against calculated and the difference (estimates, credits, rounding).
