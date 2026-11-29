@@ -8,7 +8,7 @@ public class StatementChecksTests
 {
     private static readonly DateOnly From = new(2030, 3, 5), To = new(2030, 4, 4);
 
-    private static Statement Statement(IReadOnlyDictionary<UtilityType, decimal> totals, params StatementCharge[] charges) =>
+    private static StatementContents Statement(IReadOnlyDictionary<UtilityType, decimal> totals, params StatementCharge[] charges) =>
         new(Supplier.BritishGas, To, From, To, [], charges, totals, [], []);
 
     private static StatementCharge Energy(UtilityType utility, decimal amount, decimal kwh, decimal rate, decimal? gasUnits = null, decimal? cv = null) =>

@@ -50,7 +50,8 @@ bills, and never the real spreadsheet.
 
 ```
 GreenHedges.HomeServer.Utilities/
-  Models/      EF Core entities: Meter (the user-owned root; + UtilityType, MeterUnit), Reading
+  Models/      EF Core entities: Meter (the user-owned root; + UtilityType, MeterUnit), Reading; Bills.cs: Account
+               (the user-owned root for bills), Statement, StatementLine, StatementUpload
   ViewModels/  *Input classes for the forms: ReadingInput, MeterInput
   Services/    ReadingCalculations (each reading's units, days and units a day, and which meter a date belongs to;
                pure, unit tested), UtilityReadings (loads a utility's meters and readings, worked out: for its page
@@ -64,14 +65,17 @@ GreenHedges.HomeServer.Utilities/
                Statements/ (reading the energy statement PDFs: StatementText (PdfPig: words to lines, left of a
                cut-off), IStatementParser per supplier (BritishGasStatementParser), StatementChecks (each fuel's
                lines must add up to its total; per-line rounding only warns), StatementReader (all three for a
-               PDF); the parsing and checks pure, unit tested)
+               PDF); the parsing and checks pure, unit tested), StatementContents (a statement as read),
+               Bills/ (StatementImporter: uploads, preview and import, its planning pure and unit tested;
+               BillsFormat: money, dates, a line's workings and reads, and AsCharge, a stored line projected as read)
   Data/        AppDbContext (per-user query filters; AuditedDbContext from Common.Web), DesignTimeDbContextFactory, Migrations/
   Monitoring/  AppHealth (database probes; the heartbeat source), UtilitiesAlertMonitor (database, and Common's
                BackupMonitor for backups and off-site copies), UtilitiesAlertOptions
   Pages/       Index (dashboard: each utility's latest reading and daily figure), UtilityPageModel (base for a
                utility's pages, at /{utility}/…: /Electricity, /Gas, /Water), Readings/* (Index is the utility's
                page: the add form, the readings table and the meters; Edit, Delete; ReadingRules), Meters/* (Create
-               at /{utility}/Meters/New, Edit with its Delete handler; MeterRules), Import/ (at /Import), Account/* (sign in/out),
+               at /{utility}/Meters/New, Edit with its Delete handler; MeterRules), Import/ (at /Import), Bills/
+               (Index at /Bills, Details at /Bills/{id} with its PDF, Delete, Import at /Bills/Import), Account/* (sign in/out),
                Shared/ (layout)
   wwwroot/     css/site.css, js/color-mode.js (light/dark/system, as Vehicle Manager), js/tooltips.js (every
                title="…" becomes a Bootstrap tooltip: pages just write title), js/utility-chart.js (Chart.js
@@ -125,5 +129,16 @@ GreenHedges.HomeServer.Utilities/
   revisions add up, nothing replaces. A statement is refused unless each fuel's lines add up to its total to the
   penny; a line's quantity × rate more than 2p out, or a gas calorific value worked out from its kWh more than 0.5%
   from the printed one, is only a warning (they're printed rounded). Gas uses the worked-out calorific value.
+- **Bills** (`Models/Bills.cs`, `Services/Bills/`, `Pages/Bills/`): an **account** per supplier is the user's (made by
+  the first import of one of its statements); **statements** are filtered through their account and **lines** through
+  their statement. A statement is unique by account, date and period; deleting one cascades to its lines; an account
+  with statements can't be deleted. Each fuel's total is its lines added up, never stored. The **PDF** is kept on the
+  statement: never load it in a list (project it away). **Importing** (`StatementImporter`): uploading replaces the
+  user's pending `StatementUpload`s and comes back to `/Bills/Import`, which previews them while there are any;
+  importing reads them again, saves the new ones that pass and deletes the uploads in one transaction (inside the
+  execution strategy, as retries are on); cancelling deletes them. A statement already here, or twice in one upload,
+  isn't imported again. The preview checks each actual or initial meter read against the reading that day, within
+  0.05 (statements print one decimal place). Log counts only. Tariffs, rates, VAT rates and calorific values come
+  in step 8, from the stored PDFs.
 - **Never commit the real spreadsheet or a bill,** or put their figures in tests: `TestWorkbook` builds made-up
   sheets in code, and `TestStatement` made-up statements (as lines, or as PDFs).

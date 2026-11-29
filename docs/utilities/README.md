@@ -1,9 +1,9 @@
 # Utilities
 
-A web app for my home's electricity, gas and water meter readings, and later the bills. Part of
+A web app for my home's electricity, gas and water meter readings, and the bills. Part of
 [GreenHedges.HomeServer](../../README.md); the plan, data model and build order are in [DESIGN.md](DESIGN.md).
 
-**So far** (build step 5): a page each for **Electricity**, **Gas** and **Water**, with a form to add a reading (the
+**So far** (build step 7): a page each for **Electricity**, **Gas** and **Water**, with a form to add a reading (the
 date and what the meter shows) and the table of readings, latest first, with what the spreadsheet worked out: units
 used since the reading before, the days between them, and units a day (litres a day for water). Readings can be
 edited and deleted. Above the form, a **chart** of units a day at each reading's date, with a trendline (a polynomial
@@ -12,7 +12,8 @@ over the years: the years across and a line per month, m³ a day, to see how eac
 is trending, say). Click a month in the legend to hide or show it. A month is worked out from the reading closest to
 its 1st to the reading closest to the next month's 1st, so it needs a reading within 10 days of each; a month's line
 skips the years without. The **dashboard** shows each utility's latest reading and daily figure. **Importing** the spreadsheet
-the readings were kept in (below). And, as the other web apps, nightly **backups** with encrypted off-site copies and
+the readings were kept in (below). **Bills:** the energy supplier's statements, imported from their PDFs (below), each
+with its lines. And, as the other web apps, nightly **backups** with encrypted off-site copies and
 a daily pull to the Mac, email **alerts** and a **heartbeat** (below). It runs on the home server at
 `https://utilities.<home domain>`: [host setup](../../deploy/utilities/HOST-SETUP.md).
 
@@ -42,6 +43,32 @@ The preview shows, for each utility, before anything is saved:
 - whether units a day match the spreadsheet's own **Units/Day** on every row, and which rows don't;
 - rows it can't import and why, e.g. a reading with no date;
 - the readings, with their figures worked out.
+
+## Bills
+
+**Bills** in the menu lists the statements imported, newest first: the statement date, the period it covers, gas and
+electricity (each its lines added up, excluding VAT), the VAT, the total and what was paid. A statement's page has its
+lines by fuel (each with its dates, what it's made of, e.g. kWh at a unit rate, and any meter reads) and its
+payments, its PDF to download, and **Delete** (it can be imported again).
+
+Statements are a ledger: when a later statement revises an earlier one's estimates, it takes off what was charged
+before and charges it again, so both are kept and add up.
+
+### Importing statements
+
+**Import statements** on the Bills page. Choose any number of statement PDFs at once (British Gas's, for now); the
+preview shows, for each, before anything is saved:
+
+- its period, each fuel's total and lines, the VAT and payments;
+- whether it's **to import**, **already here** (a statement with its date and period has been imported), the **same as
+  another file** in the upload, or **can't import**, with why: it isn't a PDF this can read, or its lines don't add up
+  to the statement's own totals;
+- anything odd, e.g. a line whose kWh at its rate don't come to its amount;
+- its meter reads (actual ones; estimated ones aren't checked) against the readings here on the same day: how many
+  match, any that differ, and any with no reading that day. Reads are never imported as readings.
+
+**Import** saves the statements to import; **Cancel** forgets the upload. Uploading again replaces an upload that
+wasn't imported.
 
 ## Running it locally
 

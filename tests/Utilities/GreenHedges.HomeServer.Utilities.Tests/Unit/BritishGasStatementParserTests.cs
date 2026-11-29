@@ -9,7 +9,7 @@ public class BritishGasStatementParserTests
 {
     private static readonly BritishGasStatementParser Parser = new();
 
-    private static Statement Parse(List<string> lines)
+    private static StatementContents Parse(List<string> lines)
     {
         var reading = Parser.Parse(lines);
         Assert.Empty(reading.Problems);
@@ -18,7 +18,7 @@ public class BritishGasStatementParserTests
 
     private static DateOnly D(int year, int month, int day) => new(year, month, day);
 
-    private static StatementCharge Single(Statement statement, UtilityType utility, ChargeKind kind) =>
+    private static StatementCharge Single(StatementContents statement, UtilityType utility, ChargeKind kind) =>
         statement.Charges.Single(c => c.Utility == utility && c.Kind == kind);
 
     [Fact]

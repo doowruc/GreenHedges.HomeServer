@@ -1,0 +1,12 @@
+@page "/Bills/Delete/{id:int}"
+@model GreenHedges.HomeServer.Utilities.Pages.Bills.DeleteModel
+@{ ViewData["Title"] = "Delete statement"; }
+
+<h1 class="h3 mb-3">Delete statement</h1>
+<div class="card shadow-sm border-danger"><div class="card-body">
+    <p>Are you sure you want to delete @Model.Description, and its lines? Its PDF can be imported again afterwards.</p>
+    <form method="post">
+        <button type="submit" class="btn btn-danger">Delete</button>
+        <a asp-page="Details" asp-route-id="@RouteData.Values["id"]" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+</div></div>

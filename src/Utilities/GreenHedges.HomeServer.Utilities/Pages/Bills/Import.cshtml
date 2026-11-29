@@ -1,0 +1,122 @@
+@page "/Bills/Import"
+@model GreenHedges.HomeServer.Utilities.Pages.Bills.ImportModel
+@{
+    ViewData["Title"] = "Import statements";
+    var plans = Model.Plans;
+}
+
+<h1 class="h3 mb-3">Import statements</h1>
+@* "All" renders the box even with nothing in it, so only when there's an error. *@
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+}
+
+@if (plans is null)
+{
+    <div class="card shadow-sm"><div class="card-body">
+        <p>
+            Upload your energy supplier's statements (PDFs), as many as you like at once. Each is read for its period,
+            its charges, credits and payments, and checked: every fuel's lines must add up to its total, or it isn't
+            imported.
+        </p>
+        <p class="text-body-secondary">Nothing is saved until you've seen what it would import. A statement that's
+            already here is left as it is, so the same files can be uploaded again.</p>
+        <form method="post" asp-page-handler="Upload" enctype="multipart/form-data">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-6">
+                    <label for="uploads" class="form-label">Statements</label>
+                    <input id="uploads" name="uploads" type="file" accept=".pdf,application/pdf" class="form-control" multiple required />
+                </div>
+                <div class="col-md-auto">
+                    <button type="submit" class="btn btn-primary">Preview</button>
+                    <a asp-page="Index" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </div>
+        </form>
+    </div></div>
+}
+else
+{
+    var toImport = plans.Count(p => p.Status == UploadStatus.ToImport);
+    <p class="text-body-secondary">
+        @BillsFormat.Plural(plans.Count, "file", "files") uploaded; @toImport to import. Nothing has been saved yet.
+    </p>
+
+    @foreach (var plan in plans.OrderBy(p => p.Contents?.StatementDate ?? DateOnly.MaxValue).ThenBy(p => p.UploadId))
+    {
+        var contents = plan.Contents;
+        var (badge, label) = plan.Status switch
+        {
+            UploadStatus.ToImport => ("text-bg-success", "To import"),
+            UploadStatus.AlreadyIn => ("text-bg-secondary", "Already here"),
+            UploadStatus.Duplicate => ("text-bg-secondary", "Same as another file"),
+            _ => ("text-bg-danger", "Can't import")
+        };
+        var differing = plan.ReadChecks.Where(c => c.Matches == false).ToList();
+        var missing = plan.ReadChecks.Where(c => c.Matches is null).ToList();
+        var matching = plan.ReadChecks.Count(c => c.Matches == true);
+        <div class="card shadow-sm mb-3" data-upload="@plan.FileName"><div class="card-body">
+            <h2 class="h6 d-flex align-items-center">
+                <span class="me-auto">
+                    @if (contents is not null)
+                    {
+                        <text>Statement of @BillsFormat.Date(contents.StatementDate), @BillsFormat.Dates(contents.CoveringFrom, contents.CoveringTo)</text>
+                    }
+                    else
+                    {
+                        @plan.FileName
+                    }
+                </span>
+                <span class="badge @badge">@label</span>
+            </h2>
+            @if (contents is not null)
+            {
+                <p class="small text-body-secondary mb-2">@contents.Supplier.Name(), from @plan.FileName.</p>
+                <ul class="mb-0 amount">
+                    @foreach (var (utility, total) in contents.FuelTotals.OrderBy(t => t.Key.ToString()))
+                    {
+                        var lines = contents.Charges.Count(c => c.Utility == utility);
+                        <li>@utility: @BillsFormat.Money(total) excluding VAT, in @BillsFormat.Plural(lines, "line", "lines").</li>
+                    }
+                    <li>VAT: @BillsFormat.Money(contents.Vat.Sum(v => v.Amount)).</li>
+                    @if (contents.Charges.Where(c => c.Kind == ChargeKind.Payment).ToList() is { Count: > 0 } payments)
+                    {
+                        <li>@BillsFormat.Plural(payments.Count, "payment", "payments") (and refunds): @BillsFormat.Money(-payments.Sum(p => p.Amount)) paid.</li>
+                    }
+                    @if (matching > 0)
+                    {
+                        <li class="text-success-emphasis"><i class="bi bi-check-circle me-1"></i>@BillsFormat.Plural(matching, "meter read matches", "meter reads match") the readings here.</li>
+                    }
+                    @foreach (var check in differing)
+                    {
+                        <li class="text-warning-emphasis">@check.Utility: its @check.Read.Kind.ToString().ToLowerInvariant() read of @UtilityUnits.FormatUnits(check.Read.Value) on @BillsFormat.Date(check.Read.Date) differs from the reading here, @UtilityUnits.FormatUnits(check.Reading).</li>
+                    }
+                    @foreach (var check in missing)
+                    {
+                        <li class="text-body-secondary">@check.Utility: its @check.Read.Kind.ToString().ToLowerInvariant() read of @UtilityUnits.FormatUnits(check.Read.Value) on @BillsFormat.Date(check.Read.Date) has no reading here that day.</li>
+                    }
+                </ul>
+            }
+            @if (plan.Reading.Problems.Count > 0 || plan.Reading.Warnings.Count > 0)
+            {
+                <ul class="mb-0 mt-2">
+                    @foreach (var problem in plan.Reading.Problems)
+                    {
+                        <li class="text-danger-emphasis">@problem</li>
+                    }
+                    @foreach (var warning in plan.Reading.Warnings)
+                    {
+                        <li class="text-warning-emphasis">@warning</li>
+                    }
+                </ul>
+            }
+        </div></div>
+    }
+
+    <form method="post" class="d-inline">
+        <button type="submit" asp-page-handler="Import" class="btn btn-primary" disabled="@(toImport == 0)">Import</button>
+        <button type="submit" asp-page-handler="Cancel" class="btn btn-outline-secondary">Cancel</button>
+    </form>
+    <p class="small text-body-secondary mt-2">To choose other files, cancel and upload them again.</p>
+}

@@ -51,6 +51,10 @@ public static class TestDatabase
         await using var db = As(null);
         await db.Readings.IgnoreQueryFilters().Where(r => r.Meter!.UserId == userId).ExecuteDeleteAsync();
         await db.Meters.IgnoreQueryFilters().Where(m => m.UserId == userId).ExecuteDeleteAsync();
+        // A statement's lines go with it.
+        await db.Statements.IgnoreQueryFilters().Where(s => s.Account!.UserId == userId).ExecuteDeleteAsync();
+        await db.Accounts.IgnoreQueryFilters().Where(a => a.UserId == userId).ExecuteDeleteAsync();
+        await db.StatementUploads.IgnoreQueryFilters().Where(u => u.UserId == userId).ExecuteDeleteAsync();
     }
 
     private static DbContextOptions<AppDbContext> OptionsFor(string connectionString) =>

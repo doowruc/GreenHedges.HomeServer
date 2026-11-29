@@ -160,7 +160,7 @@ public sealed partial class BritishGasStatementParser : IStatementParser
         var tariffs = tariffUtilities
             .Select((t, i) => new StatementTariff(t.Utility, t.Name, i < tariffEnds.Count ? tariffEnds[i] : null, i < exitFees.Count ? exitFees[i] : null))
             .ToList();
-        var statement = new Statement(Supplier, statementDate.Value, coveringFrom.Value, coveringTo.Value, tariffs,
+        var statement = new StatementContents(Supplier, statementDate.Value, coveringFrom.Value, coveringTo.Value, tariffs,
             drafts.Select(d => d.ToCharge()).ToList(), fuelTotals, vat, vatChanges);
         return new StatementReading(statement, problems, warnings);
 

@@ -163,6 +163,15 @@ public static class TestStatement
 
     public static List<string> Statement2026() => Lines(Header(Summary2026), Gas2026, Electricity2026, Totals2026, Payments);
 
+    /// <summary>
+    /// The statement with another statement date and period (its lines' dates stay as they are), as another of the
+    /// account's statements: e.g. <c>Dated(Statement2024(), "5 May 2030", "5 Apr 2030 - 4 May 2030")</c>.
+    /// </summary>
+    public static List<string> Dated(List<string> lines, string statementDate, string covering) =>
+        lines.Select(l => l.StartsWith("Statement date: ", StringComparison.Ordinal) ? $"Statement date: {statementDate}"
+            : l.StartsWith("Covering: ", StringComparison.Ordinal) ? $"Covering: {covering}"
+            : l).ToList();
+
     /// <summary>Where the sidebar's words go across the page in <see cref="Pdf"/>.</summary>
     public const double SidebarLeft = 450;
 

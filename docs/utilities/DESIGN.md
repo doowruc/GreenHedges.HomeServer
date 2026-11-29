@@ -172,31 +172,33 @@ code (PdfPig writes them too). **No real statement, or its figures, goes in the 
 
 | Entity | What |
 |---|---|
-| `Account` | The root for bills: `IUserOwned`. **Supplier** (an enum, stored as text, which picks the parser), the utilities it covers, an optional account number (in the database only) |
-| `Tariff` | Belongs to an account, for one utility: name, starts on (entered, or the first statement that names it; editable), optional ends on and exit fee |
-| `Rate` | Belongs to an account, for one utility: **kind** (unit rate in p per kWh, or standing charge in p per day), **from** date and value (`decimal(9,3)`); it runs until the next of its kind. The two kinds are separate as their lines' dates differ and either can change alone. Source: entered or a statement, and the statement that confirmed it |
-| `VatRate` | Belongs to an account, for one utility: from date and percentage |
-| `CalorificValue` | Belongs to an account: the dates a gas charge covered, the value printed and the value worked out from its kWh |
-| `Statement` | Belongs to an account: statement date, covering from and to (unique together per account), each fuel's total, the VAT, the total, the PDF itself (`varbinary`, about 200 KB, so it can be read again by a better parser) and its file name |
-| `StatementLine` | Belongs to a statement: utility (none for a payment), kind (energy, standing charge, cancellation, credit, payment, or other: one the parser didn't know, counted and flagged), from and to dates, quantity (kWh or days), rate, the amount (signed: credits negative), and for energy the start and end reads (each actual or estimated) and gas m³ and calorific value; the text as printed |
+| `Account` | The root for bills: `IUserOwned`. **Supplier** (an enum, stored as text, which picks the parser; one account per supplier), an optional account number (in the database only). Made by the first import of one of its statements |
+| `Tariff` (step 8) | Belongs to an account, for one utility: name, starts on (entered, or the first statement that names it; editable), optional ends on and exit fee |
+| `Rate` (step 8) | Belongs to an account, for one utility: **kind** (unit rate in p per kWh, or standing charge in p per day), **from** date and value (`decimal(9,3)`); it runs until the next of its kind. The two kinds are separate as their lines' dates differ and either can change alone. Source: entered or a statement, and the statement that confirmed it |
+| `VatRate` (step 8) | Belongs to an account, for one utility: from date and percentage |
+| `CalorificValue` (step 8) | Belongs to an account: the dates a gas charge covered, the value printed and the value worked out from its kWh |
+| `Statement` | Belongs to an account: statement date, covering from and to (unique together per account), the VAT (all rates together), the PDF itself (`varbinary`, about 200 KB, so it can be read again: step 8 takes the tariffs, VAT rates and calorific values from it, and a better parser could too) and its file name. Each fuel's total is its lines added up, which the import checked against the statement's own; never stored |
+| `StatementLine` | Belongs to a statement (deleted with it): its position, utility (none for a payment or refund), kind (energy, standing charge, cancellation, credit, payment, or other: one the parser didn't know, counted and flagged), from and to dates, quantity (kWh or days), rate, the amount (signed: credits negative), and for energy the start and end reads (each actual, estimated or initial) and gas m³ and the printed calorific value; the text as printed |
+| `StatementUpload` | A PDF uploaded and waiting to be imported: `IUserOwned`, its file name and bytes |
 
 ### Import
 
 Several PDFs at once (the first time, two years' worth). Too big for the sheet import's way of carrying the file in
-the preview's form, so the upload saves them as pending (`StatementUpload`: the user, the PDF, when; deleted on import
-or cancel, and any left over cleared at the next upload, so there's still no scheduled job), and the preview and
-import work from those.
+the preview's form, so the upload saves them as pending (`StatementUpload`), replacing any left over (so there's
+still no scheduled job), and comes back to the import page, which previews them while there are any. Importing reads
+them again, so it imports exactly what was previewed; cancelling forgets them.
 
-The preview shows, per PDF: the period, each fuel's lines and total and whether they add up; a statement already in
-(same date and period) as already in; one that can't be read, or doesn't add up, as refused, with why. Then:
+The preview shows, per PDF: the period, each fuel's total and lines, the VAT and payments; whether it's to import,
+already here (its supplier's account has a statement with its date and period), the same as an earlier file in the
+upload, or refused (can't be read, or doesn't add up, with why); and its warnings. And its **meter reads:** each
+actual or initial read set against the reading here that day, agreeing within 0.05 (statements print one decimal
+place, gas readings here have three), and flagged if they differ, or noted if there's no reading that day. Estimated
+reads aren't checked, and no read is ever imported as a reading.
 
-- **Rates** each line implies, set against what's there: new, the same, or different from one entered by hand (the
-  statement's wins: it's what was charged).
-- **Tariffs, VAT rates and calorific values** the same way.
-- **Meter reads:** each actual read set against the reading on that date, if there is one, and flagged if they
-  differ. Reads are never imported as readings (estimated ones least of all).
-
-It imports the statements that pass, and what they imply, in one `SaveChanges`. Logs counts only.
+Importing saves the statements to import (making the supplier's account if it's the first) and forgets the uploads,
+all in one transaction. Logs counts only. **Step 8** works out the rates, tariffs, VAT rates and calorific values from
+the stored statements, set against what's there: new, the same, or different from one entered by hand (the
+statement's wins: it's what was charged).
 
 ### Costs
 
@@ -215,8 +217,9 @@ Worked out, never stored, in a pure service with unit tests:
 
 ### Pages
 
-- **Bills:** the statements, newest first (period, gas, electricity, VAT, total, payments), each with its lines; delete
-  a statement. **Import** from here.
+- **Bills** (step 7): the statements, newest first (statement date, period, gas, electricity, VAT, total, paid), each
+  with a page of its lines by fuel and its payments, its PDF to download, and delete (it can be imported again).
+  **Import statements** from here.
 - **Tariffs:** per utility, the tariffs and the rates, VAT and calorific values over time, where each came from; add
   or edit a tariff or a rate by hand.
 - **Electricity, Gas:** a costs section: by month, billed and calculated, and the cost since the last statement.
@@ -242,7 +245,7 @@ Worked out, never stored, in a pure service with unit tests:
 
 One branch and PR each:
 
-**Progress:** steps 1 (PR #104), 2 (PR #106), 3 (PR #107), 4 (PR #108) and 5 (PR #109) done, and it's deployed; 6 (PR #168) done. Next: 7.
+**Progress:** steps 1 (PR #104), 2 (PR #106), 3 (PR #107), 4 (PR #108) and 5 (PR #109) done, and it's deployed; 6 (PR #168) and 7 (PR #169) done. Next: 8.
 
 1. **Skeleton.** The project on `Common.Web` (sign-in, `/health`, backups, alerts, heartbeat and telemetry, all off
    until configured), the data model and first migration, a dashboard with each utility's latest reading, the test
@@ -256,8 +259,11 @@ One branch and PR each:
 
 6. **Reading statements.** PdfPig, `StatementText`, the supplier's parser and its checks; pure and unit tested, no
    pages yet.
-7. **Bills.** The bills tables and migration, the import (pending uploads, preview, import) and the Bills pages.
-8. **Tariffs.** The Tariffs page: rates, VAT and calorific values over time; entering a tariff or rate by hand.
+7. **Bills.** The account, statement, line and upload tables and their migration; the import (pending uploads,
+   preview with the meter reads checked, import) and the Bills pages.
+8. **Tariffs.** The tariff, rate, VAT rate and calorific value tables, worked out from the stored statements (read
+   again from their PDFs) and on each import after; the Tariffs page: rates, VAT and calorific values over time;
+   entering a tariff or rate by hand.
 9. **Costs.** The costs service; billed and calculated on the Electricity and Gas pages and the dashboard.
 
 **Later:** water bills (a second parser).
