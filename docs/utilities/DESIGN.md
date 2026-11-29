@@ -1,7 +1,7 @@
 # Utilities: design notes
 
-A web app for my home's electricity, gas and water meter readings, which have lived in one Excel sheet for years;
-later, the bills too (suppliers, tariffs, costs). Part of [GreenHedges.HomeServer](../../README.md), built the same
+A web app for my home's electricity, gas and water meter readings, which have lived in one Excel sheet for years,
+and the bills (tariffs and costs). Part of [GreenHedges.HomeServer](../../README.md), built the same
 way as [Vehicle Manager](../vehicle-manager/README.md) and [Pay & Pensions](../pay-and-pensions/README.md). This is
 the agreed plan; [Build order](#build-order) says how far it has got, and the [README](README.md) how to run it.
 
@@ -12,7 +12,8 @@ the agreed plan; [Build order](#build-order) says how far it has got, and the [R
    before, the days between them, and units a day.
 2. **A page per utility:** a chart of units a day by date with a trendline, a form to add a reading, and the table.
 3. **Import:** bring in the existing sheet once.
-4. **Bills (later):** supplier, tariff and costs from the bills.
+4. **Bills:** what each statement charged, and what the readings come to at the tariff in force at the time, side by
+   side; gas and electricity first, water later. See [Bills](#bills).
 
 **Constraints:**
 - **One login, one home.** Only I sign in; meters belong to the signed-in user.
@@ -73,9 +74,7 @@ A reading's meter is the latest one installed on or before its date, so the add 
 reading. A meter only counts up: a reading can't be lower than the one before it on its meter, or higher than the one
 after; a lower reading means a new meter, added first.
 
-**Room for bills later:** a supplier and an account (one energy account covers gas and electricity); tariffs with a
-name, end date, exit fee, unit rate and daily standing charge, which change mid-period; bills with their lines, VAT,
-credits and payments; gas calorific values. None of it changes the readings model.
+**Bills** add their own tables ([Bills](#bills)); none of them changes the readings model.
 
 ## Pages
 
@@ -99,6 +98,112 @@ utility that already has meters only gains readings on dates it doesn't have, ea
 one that doesn't fit there is skipped, never made a new meter. A preview shows each utility's readings, meters and
 worked-out figures before anything is saved, and checks units a day against the sheet's own Units/Day column.
 
+## Bills
+
+Two kinds of cost, shown side by side:
+
+- **Billed:** what the statements charged, line by line, as the supplier worked it out (including estimates it later
+  revised, and credits).
+- **Calculated:** the app's own readings × the rates in force on each day. It covers any period, including the days
+  since the last statement, and checks the bills.
+
+The statements are the main source of the rates: each charge line gives a unit rate or a standing charge over its
+dates. Rates can also be entered by hand, as a new tariff's rates only appear on a statement a month or so after it
+starts; a later statement confirms them or shows where they differ.
+
+### The statements
+
+The energy supplier (British Gas) sends a monthly PDF statement for one account covering gas and electricity. They're
+machine-made, with real text, and laid out the same way since 2024. Checked against two years of them:
+
+- **The page has a sidebar** ("Did you know?", usage comparisons) on the right whose text sits on the same lines as the
+  charges. Words are read with their positions and anything right of the charges' column is dropped.
+- **A charge** starts with a date or a date range (`01 Oct 26 -` on one line, `01 Nov 26` on the next) and ends with
+  an amount, `CR` for a credit. The lines after it without an amount are its details:
+  - energy: `412.3 kWh at 4.321p per kWh`, and for gas `Calculated for 37.1 gas units at 39.2 calorific value`;
+  - the meter reads: `1234.5 - Actual read 01 Oct 26` (or `Estimated`, or `Initial`);
+  - standing charge: `Calculated for 31 days at 25.123p per day`.
+- **Price and VAT changes** split a charge at the change, marked `*` with `*Your price changed on 02 August` or
+  `* The VAT rate changed to 0% on 01 Oct 26`. VAT differs by fuel: electricity went to 0% in late 2026 while gas stayed
+  at 5%.
+- **Credits** ("Peak Save" and the like) are dated lines under "Adjustments before VAT", on electricity.
+- **Revisions** come in two forms: before 2026, `Cancelled energy charge from previous statement(s) … CR` and
+  `Cancelled standing charge …` lines followed by a `Revised charge based on meter read`; from 2026, the whole period
+  is charged again and one `Revised charges from previous statement(s) … CR` line takes off what was charged before,
+  with two notes after it ("You were previously charged …", "This was revised to …") that end in amounts but aren't
+  charges. Statements overlap when this happens, so they're kept as a ledger: everything adds up, nothing replaces.
+- **Totals:** each fuel has `Total gas costs (excl. VAT)` (or `excluding VAT`), which can itself be a credit. Before
+  2026 the statement ends with one `Total VAT at 5%` and the total including VAT; from 2026, totals are excluding VAT
+  and the summary shows VAT by rate (`VAT at 5%`, `VAT at 0%`).
+- **The header** gives the period (`Covering: 1 Oct 2026 - 1 Nov 2026`), the statement date, and for each fuel the
+  tariff's name, end date and exit fee. It doesn't give the rates; the charge lines do. The statement number is only in
+  the file's name, so a statement is known by its date and period.
+- Text is normalised (NFKC): "calorific" comes out with an `ﬁ` ligature.
+
+**The check that makes it safe:** each fuel's lines must add up to its total, to the penny, or the statement is
+refused with what didn't add up. Two years of statements all pass. As well: kWh × rate and days × rate must match each
+line's amount within a penny, and gas kWh must match m³ × 1.02264 × the calorific value ÷ 3.6.
+
+### Reading a PDF
+
+[PdfPig](https://github.com/UglyToad/PdfPig) (Apache 2.0, pure .NET, nothing to install on the server) gives each
+word and where it is. `StatementText` turns a PDF into lines (words grouped by baseline, left to right, the sidebar
+dropped, normalised); `IStatementParser`, one per supplier, turns the lines into a statement, and is where a water
+supplier's goes later. The parsers are pure and unit tested on made-up lines; `StatementText` is tested on a PDF the
+test builds in code (PdfPig writes them too). **No real statement, or its figures, goes in the repository.**
+
+### Data model
+
+| Entity | What |
+|---|---|
+| `Account` | The root for bills: `IUserOwned`. **Supplier** (an enum, stored as text, which picks the parser), the utilities it covers, an optional account number (in the database only) |
+| `Tariff` | Belongs to an account, for one utility: name, starts on (entered, or the first statement that names it; editable), optional ends on and exit fee |
+| `Rate` | Belongs to an account, for one utility: **from** date, unit rate (p per kWh) and standing charge (p per day), both `decimal(9,3)`; it runs until the next one. Source: entered or a statement, and the statement that confirmed it |
+| `VatRate` | Belongs to an account, for one utility: from date and percentage |
+| `CalorificValue` | Belongs to an account: the dates a gas charge covered and its calorific value |
+| `Statement` | Belongs to an account: statement date, covering from and to (unique together per account), each fuel's total, the VAT, the total, the PDF itself (`varbinary`, about 200 KB, so it can be read again by a better parser) and its file name |
+| `StatementLine` | Belongs to a statement: utility (none for a payment), kind (energy, standing charge, credit, cancelled, revised, payment), from and to dates, quantity (kWh or days), rate, the amount (signed: credits negative), and for energy the start and end reads (each actual or estimated) and gas m³ and calorific value; the text as printed |
+
+### Import
+
+Several PDFs at once (the first time, two years' worth). Too big for the sheet import's way of carrying the file in
+the preview's form, so the upload saves them as pending (`StatementUpload`: the user, the PDF, when; deleted on import
+or cancel, or after a day), and the preview and import work from those.
+
+The preview shows, per PDF: the period, each fuel's lines and total and whether they add up; a statement already in
+(same date and period) as already in; one that can't be read, or doesn't add up, as refused, with why. Then:
+
+- **Rates** each line implies, set against what's there: new, the same, or different from one entered by hand (the
+  statement's wins: it's what was charged).
+- **Tariffs, VAT rates and calorific values** the same way.
+- **Meter reads:** each actual read set against the reading on that date, if there is one, and flagged if they
+  differ. Reads are never imported as readings (estimated ones least of all).
+
+It imports the statements that pass, and what they imply, in one `SaveChanges`. Logs counts only.
+
+### Costs
+
+Worked out, never stored, in a pure service with unit tests:
+
+- **Calculated:** each reading's units (gas: m³ to kWh with the calorific value for those days; after the last
+  statement, the latest one) are spread evenly over its days; each day costs its share of units × the unit rate that
+  day, plus the standing charge, plus VAT at that day's rate. A day with no rate has no figure, and the page says which
+  dates need a rate. Credits can't be calculated, so they appear only as billed.
+- **Billed:** each statement line spread over its dates (a credit on its day), so cancellations and revisions land on
+  the days they correct; VAT at the rate for each day, as statements before 2026 don't split it by fuel; each
+  statement's own VAT is shown beside it to check.
+- **By month and by statement period**, billed against calculated and the difference (estimates, credits, rounding).
+  **Since the last statement:** calculated up to the latest reading.
+
+### Pages
+
+- **Bills:** the statements, newest first (period, gas, electricity, VAT, total, payments), each with its lines; delete
+  a statement. **Import** from here.
+- **Tariffs:** per utility, the tariffs and the rates, VAT and calorific values over time, where each came from; add
+  or edit a tariff or a rate by hand.
+- **Electricity, Gas:** a costs section: by month, billed and calculated, and the cost since the last statement.
+- **Dashboard:** each utility's cost since the last statement.
+
 ## Hosting
 
 | Thing | Value |
@@ -119,7 +224,7 @@ worked-out figures before anything is saved, and checks units a day against the 
 
 One branch and PR each:
 
-**Progress:** steps 1 (PR #104), 2 (PR #106), 3 (PR #107), 4 (PR #108) and 5 (PR #109) done, and it's deployed. Next: bills, when wanted.
+**Progress:** steps 1 (PR #104), 2 (PR #106), 3 (PR #107), 4 (PR #108) and 5 (PR #109) done, and it's deployed. Next: 6.
 
 1. **Skeleton.** The project on `Common.Web` (sign-in, `/health`, backups, alerts, heartbeat and telemetry, all off
    until configured), the data model and first migration, a dashboard with each utility's latest reading, the test
@@ -131,4 +236,10 @@ One branch and PR each:
 5. **Deploy.** Deploy files, Caddy block, database setup, off-site user, Mac pull, host setup; the server's notes
    updated.
 
-**Later:** bills (suppliers, accounts, tariffs, costs, gas in kWh).
+6. **Reading statements.** PdfPig, `StatementText`, the supplier's parser and its checks; pure and unit tested, no
+   pages yet.
+7. **Bills.** The bills tables and migration, the import (pending uploads, preview, import) and the Bills pages.
+8. **Tariffs.** The Tariffs page: rates, VAT and calorific values over time; entering a tariff or rate by hand.
+9. **Costs.** The costs service; billed and calculated on the Electricity and Gas pages and the dashboard.
+
+**Later:** water bills (a second parser).
