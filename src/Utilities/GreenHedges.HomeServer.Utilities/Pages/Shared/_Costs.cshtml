@@ -8,7 +8,8 @@
     var since = Model.Since;
     // Electricity and gas cost by the kWh; water by the m³ (whole ones: its reads are printed whole).
     var unit = Model.Utility == UtilityType.Water ? "m³" : "kWh";
-    string Money(decimal? amount) => amount is { } a ? BillsFormat.Money(Math.Round(a, 2)) : "";
+    var chartJson = CostChart.For(Model);
+    string Money(decimal? amount) => amount is { } a ? BillsFormat.Money(Math.Round(a, 2, MidpointRounding.AwayFromZero)) : "";   // halves up, as money is
 }
 <div class="card shadow-sm mb-4" data-costs><div class="card-body">
     <div class="d-flex align-items-center mb-2">
@@ -37,7 +38,11 @@
     {
         <p class="small text-body-secondary mb-2">@(Model.Utility == UtilityType.Water ? "Water has no VAT." : "Including VAT.") <strong>Billed</strong> is what the statements charged for the
             month's days, credits apart; <strong>calculated</strong>, your readings at the rates; the <strong>difference</strong>
-            is over the days both cover. A month only partly covered is marked.</p>
+            is over the days both cover; <strong>per week</strong> is the month's cost a week (calculated, in italics, where nothing's billed yet). A month only partly covered is marked.</p>
+        @if (chartJson is not null)
+        {
+            <div class="chart-box mb-3"><canvas data-cost-chart="@chartJson" role="img" aria-label="@Model.Utility's cost each month: billed, and calculated from the readings"></canvas></div>
+        }
         <div class="table-responsive"><table class="table table-sm align-middle mb-0" data-months>
             <thead class="table-head">
                 <tr>
@@ -47,6 +52,7 @@
                     <th class="text-end">Credits</th>
                     <th class="text-end">Calculated</th>
                     <th class="text-end">Difference</th>
+                    <th class="text-end" title="The month's cost a week: billed, less credits, over the days billed; calculated where nothing's billed yet">Per week</th>
                 </tr>
             </thead>
             <tbody class="amount">
@@ -66,6 +72,7 @@
                     <td class="text-end">@(m.Credits is < 0 ? Money(m.Credits) : "")</td>
                     <td class="text-end">@Money(m.Calculated)</td>
                     <td class="text-end">@Money(m.Difference)</td>
+                    <td class="text-end@(m.PerWeekCalculated ? " fst-italic" : "")" title="@(m.PerWeekCalculated ? $"Calculated, over {BillsFormat.Plural(m.CalculatedDays, "day", "days")}" : $"Billed, less credits, over {BillsFormat.Plural(m.BilledDays, "day", "days")}")">@Money(m.PerWeek)</td>
                 </tr>
             }
             </tbody>

@@ -61,8 +61,7 @@ GreenHedges.HomeServer.Utilities/
                Import/ (ReadingsWorkbook reads the spreadsheet; ReadingsImporter plans and imports it; the
                reading and planning are pure, unit tested),
                PolynomialTrend (a least-squares polynomial fit; pure, unit tested), UtilityChart (a utility's chart
-               data as JSON: units a day by date and the order 4 trendline; and each month over the years),
-               MonthlyUsage (units a day for each calendar month of each year; pure, unit tested),
+               data as JSON: units a day by date and the order 4 trendline),
                Statements/ (reading the statement PDFs: StatementText (PdfPig: words to lines, keeping the words
                each supplier's layout chooses), IStatementParser per supplier (BritishGasStatementParser,
                SouthEastWaterStatementParser), StatementChecks (each utility's lines must add up to its total,
@@ -72,8 +71,8 @@ GreenHedges.HomeServer.Utilities/
                BillsFormat: money, dates, a line's workings and reads, and AsCharge, a stored line projected as read;
                TariffHistory: each utility's rates over time worked out from statements, pure and unit tested;
                TariffRates: loads the statements as read and works them out; ChargeDays: which days a statement
-               line is for; UtilityCosts: billed and calculated costs by month and since the last statement, pure
-               and unit tested; CostsLoader: loads readings, statements and rates and works out the costs)
+               line is for; UtilityCosts: billed and calculated costs by month (each month's cost a week too) and
+               since the last statement, pure and unit tested; CostChart: the cost a month chart's data as JSON; CostsLoader: loads readings, statements and rates and works out the costs)
   Data/        AppDbContext (per-user query filters; AuditedDbContext from Common.Web), DesignTimeDbContextFactory, Migrations/
   Monitoring/  AppHealth (database probes; the heartbeat source), UtilitiesAlertMonitor (database, and Common's
                BackupMonitor for backups and off-site copies), UtilitiesAlertOptions
@@ -109,10 +108,6 @@ GreenHedges.HomeServer.Utilities/
   on the meter it was taken from (`MeterRules`), so it's installed after the last reading of the meter before and no
   later than its own first. A utility's first meter has only a serial number to edit.
 - Utility and unit are enums stored as text, so order and group them in memory, not in SQL.
-- **Each month, over the years** (the years across, a line per month; `MonthlyUsage`, on the Gas page only: `IndexModel.ByMonthChartJson`): a month runs
-  from the reading closest to its 1st to the reading closest to the next month's 1st, each within `NearFirst` (10)
-  days; the units between are each reading's units added up, so a meter change is counted. No figure without a
-  reading near both ends, and no chart with fewer than two years.
 - **Figures are worked out, never stored** (units, days, units a day, the trendline): see the design notes.
 - **The chart** plots units a day at each reading's date (water in litres), and the trendline is fitted against the
   date (`DateOnly.DayNumber`, scaled to -1..1 before fitting: day numbers to the 8th power would swamp a double). No
@@ -183,6 +178,9 @@ GreenHedges.HomeServer.Utilities/
   the last statement runs from the day after the last billed energy day to the day before the latest reading, and
   says from when a rate is needed rather than give a part total. A water day costs its m³ × (tap water's unit rate +
   waste water's share × its unit rate) + both standing charges, with no VAT. Shown on each utility's page
-  (`Shared/_Costs`, in kWh or m³) and the dashboard, for the utilities statements charge.
+  (`Shared/_Costs`, in kWh or m³) and the dashboard, for the utilities statements charge: with a chart of the cost
+  each month (billed less credits as bars, calculated as a line; `CostChart`, from two months; Chart.js loads for it
+  too) and each month's cost a week (`MonthCost.PerWeek`: billed less credits over its billed days, or calculated
+  over its calculated days where nothing's billed, shown in italics). Money rounds halves up.
 - **Never commit the real spreadsheet or a bill,** or put their figures in tests: `TestWorkbook` builds made-up
   sheets in code, and `TestStatement` and `TestWaterStatement` made-up statements (as lines, or as PDFs).

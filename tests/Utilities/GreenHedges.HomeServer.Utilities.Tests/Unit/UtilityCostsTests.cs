@@ -197,4 +197,27 @@ public class UtilityCostsTests
         // A day: 1 m³ × (200p + 90% × 300p) + 10p + 20p = 500p; no VAT.
         Assert.Equal((150m, 150m, 0m, 30m), (month.Billed!.Value, month.Calculated!.Value, month.Difference!.Value, month.Units));
     }
+
+    [Fact]
+    public void A_months_cost_a_week_is_whats_billed_less_credits_over_its_billed_days_or_calculated_where_nothings_billed()
+    {
+        var billed = new MonthCost(2030, 4, 30, 15, 30, 15, Billed: 30m, Credits: -2m, Calculated: 60m, Difference: 0m, Units: 300m);
+        var calculated = new MonthCost(2030, 5, 31, 0, 14, 0, Billed: null, Credits: null, Calculated: 20m, Difference: null, Units: 100m);
+
+        Assert.Equal((13.07m, false), (decimal.Round(billed.PerWeek!.Value, 2), billed.PerWeekCalculated));      // £28 over 15 days
+        Assert.Equal((10m, true), (calculated.PerWeek!.Value, calculated.PerWeekCalculated));                    // £20 over 14 days
+        Assert.Null(new MonthCost(2030, 6, 30, 0, 0, 0, null, null, null, null, 0m).PerWeek);
+    }
+
+    [Fact]
+    public void The_cost_chart_needs_two_months_and_gives_them_oldest_first()
+    {
+        var april = new MonthCost(2030, 4, 30, 30, 30, 30, 75m, -0.65m, 75m, 0m, 300m);
+        var may = new MonthCost(2030, 5, 31, 0, 14, 0, null, null, 20m, null, 100m);
+
+        Assert.Null(CostChart.For(new UtilityCostsResult(E, [april], null)));
+        using var chart = System.Text.Json.JsonDocument.Parse(CostChart.For(new UtilityCostsResult(E, [may, april], null))!);
+        Assert.Equal(["Apr 30", "May 30"], chart.RootElement.GetProperty("months").EnumerateArray().Select(m => m.GetProperty("label").GetString()));
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, chart.RootElement.GetProperty("months")[1].GetProperty("billed").ValueKind);
+    }
 }
