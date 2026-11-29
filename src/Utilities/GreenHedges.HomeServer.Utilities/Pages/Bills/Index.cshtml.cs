@@ -12,6 +12,15 @@ public sealed record StatementRow(int Id, Supplier Supplier, DateOnly StatementD
 {
     /// <summary>The energy costs, with VAT.</summary>
     public decimal Total => Gas + Electricity + Vat;
+
+    /// <summary>The days it covers, read to read: "1 Oct to 1 Nov" is 31 (the 1st of November is the next statement's).</summary>
+    public int Days => CoveringTo.DayNumber - CoveringFrom.DayNumber;
+
+    /// <summary>
+    /// <see cref="Total"/> a week on average over <see cref="Days"/>; null for a statement covering no days. A re-issued
+    /// statement's total is net of cancelling an earlier one's estimates, so its figure is too.
+    /// </summary>
+    public decimal? PerWeek => Days > 0 ? Total / Days * 7 : null;
 }
 
 /// <summary>The imported statements, newest first.</summary>

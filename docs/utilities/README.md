@@ -48,7 +48,8 @@ The preview shows, for each utility, before anything is saved:
 ## Bills
 
 **Bills** in the menu lists the statements imported, newest first: the statement date, the period it covers, gas and
-electricity (each its lines added up, excluding VAT), the VAT, the total and what was paid. A statement's page has its
+electricity (each its lines added up, excluding VAT), the VAT, the total, the total **per week** (over the days it
+covers, read to read: "1 Oct to 1 Nov" is 31 days) and what was paid. A statement's page has its
 lines by fuel (each with its dates, what it's made of, e.g. kWh at a unit rate, and any meter reads) and its
 payments, its PDF to download, and **Delete** (it can be imported again).
 
