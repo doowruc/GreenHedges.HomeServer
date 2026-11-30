@@ -212,7 +212,12 @@ public sealed class SummaryStore(string connectionString)
                 await RefreshHourlyAsync(connection, transaction, DateTime.MinValue, DateTime.MaxValue, cancellationToken);
             }
 
-            await ExecuteAsync(connection, transaction, $"UPDATE dbo.SchemaVersion SET Version = {next + 1};", cancellationToken);
+            await using (var command = new SqlCommand("UPDATE dbo.SchemaVersion SET Version = @version;", connection, transaction))
+            {
+                command.Parameters.Add("@version", SqlDbType.Int).Value = next + 1;
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+
             await transaction.CommitAsync(cancellationToken);
         }
     }
