@@ -41,9 +41,13 @@ MAX_DELETE_ANYWAY=20
 # One photo: convert-one <original> <copy>. Run by xargs, below, as this same script.
 if [ "${1:-}" = convert-one ]; then
   src="$2"; out="$3"
+  # Everything is done in local files (/tmp, in memory on the server), and the share only gets the finished copy:
+  # exiftool replaces the file it writes by renaming over it, which on the SMB share sometimes failed and lost the
+  # file, leaving an empty copy that later runs took as up to date.
   tmp="$(dirname "$out")/.$(basename "$out").tmp.jpg"
   full="${TMPDIR:-/tmp}/media-photos.$$.jpg"
-  trap 'rm -f "$tmp" "$full"' EXIT
+  work="${TMPDIR:-/tmp}/media-photos.$$.out.jpg"
+  trap 'rm -f "$tmp" "$full" "$work"' EXIT
   trap 'echo "Could not convert $src" >&2' ERR
   mkdir -p "$(dirname "$out")"
   if command -v magick >/dev/null; then IM=(magick); else IM=(convert); fi
@@ -56,17 +60,21 @@ if [ "${1:-}" = convert-one ]; then
       # tag across as well, which would turn it again: the tag goes, and no -auto-orient here.
       heif-convert -q 100 "$src" "$full" >/dev/null
       exiftool -q -q -m -overwrite_original -Orientation= "$full"
-      "${IM[@]}" "${HINT[@]}" "$full" -resize "${SIZE}x${SIZE}>" -quality "$QUALITY" "$tmp"
+      "${IM[@]}" "${HINT[@]}" "$full" -resize "${SIZE}x${SIZE}>" -quality "$QUALITY" "$work"
       ;;
     *)
       # -auto-orient turns it by its EXIF orientation and resets the tag, as TVs may ignore it.
-      "${IM[@]}" "${HINT[@]}" "$src" -auto-orient -resize "${SIZE}x${SIZE}>" -quality "$QUALITY" "$tmp"
+      "${IM[@]}" "${HINT[@]}" "$src" -auto-orient -resize "${SIZE}x${SIZE}>" -quality "$QUALITY" "$work"
       ;;
   esac
   # The date taken, for sorting, whatever the converter kept. A photo with none (a screenshot) is fine.
   exiftool -q -q -m -overwrite_original -TagsFromFile "$src" \
-    '-EXIF:DateTimeOriginal' '-EXIF:CreateDate' '-EXIF:OffsetTimeOriginal' "$tmp" || true
-  touch -r "$src" "$tmp"
+    '-EXIF:DateTimeOriginal' '-EXIF:CreateDate' '-EXIF:OffsetTimeOriginal' "$work" || true
+  # Never an empty or missing copy: fail this photo instead (the run fails, and the next one tries it again).
+  [ -s "$work" ] || { echo "Could not convert $src (no output)" >&2; exit 1; }
+  cp "$work" "$tmp"
+  # -c: never create the file, should the copy have gone.
+  touch -c -r "$src" "$tmp"
   mv -f "$tmp" "$out"
   exit 0
 fi
@@ -122,13 +130,14 @@ fi
 ORIGINALS=$(( $(tr -cd '\0' <"$LIST/originals" | wc -c) ))
 [ "$ORIGINALS" -gt 0 ] || fail "no photos found in $SOURCE (is the share mounted?)"
 
-# What needs converting: no copy yet, or the original changed since (a different modified time).
+# What needs converting: no copy yet, an empty one (left by a failed conversion before 2026-12), or the original
+# changed since (a different modified time).
 : >"$LIST/todo"
 TODO=0
 while IFS= read -r -d '' rel; do
   rel="${rel#./}"
   out="$TARGET/$rel.jpg"
-  if [ ! -f "$out" ] || [ "$SOURCE/$rel" -nt "$out" ] || [ "$SOURCE/$rel" -ot "$out" ]; then
+  if [ ! -s "$out" ] || [ "$SOURCE/$rel" -nt "$out" ] || [ "$SOURCE/$rel" -ot "$out" ]; then
     printf '%s\0%s\0' "$SOURCE/$rel" "$out" >>"$LIST/todo"
     TODO=$((TODO + 1))
   fi

@@ -51,6 +51,9 @@ jobs:
       - name: Lint CloudFormation templates
         run: pipx run --spec cfn-lint==1.45.0 cfn-lint deploy/aws/*.yaml
 
+      - name: Test the media server's photo job
+        run: bash tests/deploy/media-photos.test.sh
+
       - name: Restore
         run: dotnet restore
 
