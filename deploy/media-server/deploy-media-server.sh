@@ -122,6 +122,9 @@ for t in $WANT; do
       for tool in heif-convert exiftool; do
         command -v "$tool" >/dev/null || { echo "Missing $tool (HOST-SETUP.md §2)"; exit 1; }
       done
+      # heif-convert without an HEVC decoder plugin fails on every HEIC photo.
+      heif-convert --list-decoders | sed -n '/^HEIC/,/^[A-Z]/p' | grep -q '^- ' ||
+        { echo "libheif has no HEIC decoder: install libheif-plugin-libde265 (HOST-SETUP.md §2)"; exit 1; }
       command -v magick >/dev/null || command -v convert >/dev/null || { echo "Missing ImageMagick (HOST-SETUP.md §2)"; exit 1; }
       bash -n "$R/photos/media-photos.sh"
       sudo install -d -m 0755 /opt/media-server
