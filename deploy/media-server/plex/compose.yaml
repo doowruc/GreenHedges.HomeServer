@@ -1,5 +1,5 @@
-# Plex Media Server (https://www.plex.tv/), on trial against Jellyfin: the same films, TV and photos for the Roku TVs,
-# with hardware transcoding on the graphics chip if Plex manages it on AMD (docs/media-server/PLAN.md). Installed on the
+# Plex Media Server (https://www.plex.tv/): films, TV, music and photos for the Roku TVs, with hardware transcoding on
+# the graphics chip (all but 10-bit HEVC, which Plex decodes in software here; docs/media-server/PLAN.md). Installed on the
 # host in /opt/plex; data in /var/lib/plex. See deploy/media-server/HOST-SETUP.md. Install or update with
 # deploy/media-server/deploy-media-server.sh plex.
 #
@@ -24,7 +24,7 @@ services:
     devices:
       - /dev/dri/renderD128:/dev/dri/renderD128
     # The image starts as root and runs Plex as its plex user, given the media user's ids below. The render group is
-    # added for root here; whether the plex user gets it too is checked in HOST-SETUP.md §6 (the image is meant to add
+    # added for root here; whether the plex user gets it too is checked in HOST-SETUP.md §5 (the image is meant to add
     # it to the device's group itself).
     group_add:
       - "${RENDER_GID:?}"
@@ -40,14 +40,14 @@ services:
     volumes:
       # Plex's whole state: settings, the library database, metadata, watched state.
       - /var/lib/plex/config:/config
-      # The media, read-only, with rslave for the automounts (as for Jellyfin); the photo library is /media/photos-tv.
+      # The media, read-only, with rslave for the automounts; the photo library is /media/photos-tv.
       - type: bind
         source: /srv/media
         target: /media
         read_only: true
         bind:
           propagation: rslave
-    # The image's transcoder folder; in memory, as for Jellyfin, within the memory limit.
+    # The image's transcoder folder; in memory, within the memory limit.
     tmpfs:
       - /transcode:size=1g,mode=1777
     ports:
