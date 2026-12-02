@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Install or update the media server (Plex) and the photo job on the host:
+# Install or update the media server (Plex), the photo job and Plex's backup on the host:
 #   plex      Plex's compose file into /opt/plex, then pull, (re)start and check it answers
 #   photos    the photo job (media-photos.sh) into /opt/media-server, its service and timer into systemd, the timer
 #             enabled. It doesn't start the job: the first run is by hand (HOST-SETUP.md §6)
-#   all       both (the default)
-# Run on the dev machine:  deploy/media-server/deploy-media-server.sh [plex|photos|all ...] [user@host]
+#   backup    Plex's nightly backup (plex-backup.sh) the same way, with its backups and staging folders (HOST-SETUP.md,
+#             "Backups")
+#   all       all three (the default)
+# Run on the dev machine:  deploy/media-server/deploy-media-server.sh [plex|photos|backup|all ...] [user@host]
 # The host defaults to COLLECTORS_SSH from deploy/local.env (see local.env.example).
 # The host must be prepared first (deploy/media-server/HOST-SETUP.md). You'll be asked for your sudo password on the
 # host.
@@ -17,7 +19,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ -f "$HERE/../local.env" ]; then . "$HERE/../local.env"; fi
 
 usage() {
-  echo "Usage: deploy/media-server/deploy-media-server.sh [plex|photos|all ...] [user@host]" >&2
+  echo "Usage: deploy/media-server/deploy-media-server.sh [plex|photos|backup|all ...] [user@host]" >&2
   echo "       (the host defaults to COLLECTORS_SSH in deploy/local.env)" >&2
   exit 2
 }
@@ -26,18 +28,18 @@ TARGETS=()
 HOST=""
 for arg in "$@"; do
   case "$arg" in
-    plex|photos) TARGETS+=("$arg") ;;
-    all) TARGETS+=(plex photos) ;;
+    plex|photos|backup) TARGETS+=("$arg") ;;
+    all) TARGETS+=(plex photos backup) ;;
     -*) usage ;;
     *) [ -z "$HOST" ] || usage; HOST="$arg" ;;
   esac
 done
-[ "${#TARGETS[@]}" -gt 0 ] || TARGETS=(plex photos)
+[ "${#TARGETS[@]}" -gt 0 ] || TARGETS=(plex photos backup)
 HOST="${HOST:-${COLLECTORS_SSH:-}}"
 [ -n "$HOST" ] || usage
 # One of each, in a fixed order.
 WANT=""
-for t in plex photos; do
+for t in plex photos backup; do
   case " ${TARGETS[*]} " in *" $t "*) WANT="$WANT $t" ;; esac
 done
 WANT="${WANT# }"
@@ -56,6 +58,8 @@ for t in $WANT; do
     plex) scp -q "${SSH_OPTS[@]}" "$HERE/plex/compose.yaml" "$HOST:media-server-release/plex/" ;;
     photos) scp -q "${SSH_OPTS[@]}" "$HERE/photos/media-photos.sh" "$HERE/photos/media-photos.service" \
       "$HERE/photos/media-photos.timer" "$HOST:media-server-release/photos/" ;;
+    backup) scp -q "${SSH_OPTS[@]}" "$HERE/plex/plex-backup.sh" "$HERE/plex/plex-backup.service" \
+      "$HERE/plex/plex-backup.timer" "$HOST:media-server-release/plex/" ;;
   esac
 done
 
@@ -122,6 +126,25 @@ for t in $WANT; do
       sudo systemctl daemon-reload
       sudo systemctl enable --now media-photos.timer
       systemctl list-timers media-photos.timer --no-pager
+      echo
+      ;;
+    backup)
+      echo "--- Plex backup"
+      need -f /etc/media-server/backup.env
+      need -d /var/lib/plex/config
+      command -v age >/dev/null || { echo "Missing age (HOST-SETUP.md, \"Backups\")"; exit 1; }
+      bash -n "$R/plex/plex-backup.sh"
+      # The backups: root writes them, the media group (which you're in) reads them, for the Mac's pull. The staging
+      # folder: Plex's SQLite writes the copies there from the container, as media.
+      sudo install -d -m 2750 -o root -g media /var/lib/plex/backups
+      sudo install -d -m 0750 -o media -g media /var/lib/plex/config/backup-staging
+      sudo install -d -m 0755 /opt/media-server
+      sudo install -m 0755 -o root -g root "$R/plex/plex-backup.sh" /opt/media-server/plex-backup.sh
+      sudo install -m 0644 -o root -g root "$R/plex/plex-backup.service" "$R/plex/plex-backup.timer" /etc/systemd/system/
+      sudo systemd-analyze verify /etc/systemd/system/plex-backup.service /etc/systemd/system/plex-backup.timer
+      sudo systemctl daemon-reload
+      sudo systemctl enable --now plex-backup.timer
+      systemctl list-timers plex-backup.timer --no-pager
       echo
       ;;
   esac

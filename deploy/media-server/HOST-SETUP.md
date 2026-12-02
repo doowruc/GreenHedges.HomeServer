@@ -16,9 +16,10 @@ photo job at 1.5 GB.
 |---|---|
 | `/srv/media/{videos,music,photos}` | The old file server's video, music and photo shares, read-only CIFS automounts, owned by `media`. Films and TV are folders in the video share. Its "Extra" shares are private and never mounted |
 | `/srv/media/photos-tv` | The photo job's copies: a share of their own on the old file server, mounted read-write. Later a dataset on the home server's drives, at the same path |
-| `/etc/media-server/` | `compose.env` (LAN address and ids, for Plex), `smb-credentials` (reader), `smb-credentials-tv` (writer), `photos.env` |
+| `/etc/media-server/` | `compose.env` (LAN address and ids, for Plex), `smb-credentials` (reader), `smb-credentials-tv` (writer), `photos.env`, `backup.env` |
 | `/opt/plex`, `/var/lib/plex/config` | Plex's compose file; its whole state (`media`) |
-| `/opt/media-server/media-photos.sh` | The photo job, run by `media-photos.timer` |
+| `/var/lib/plex/backups` | Plex's nightly backups (root, group `media`), and their staging folder `/var/lib/plex/config/backup-staging` |
+| `/opt/media-server/media-photos.sh`, `plex-backup.sh` | The photo job, run by `media-photos.timer`; Plex's backup, run by `plex-backup.timer` |
 
 ## 1. The media user and folders (on the server)
 
@@ -274,6 +275,121 @@ needs a transcode (PGS subtitles, mostly) is decoded and encoded in software, mo
 those films a text (SRT) subtitle track instead (PLAN.md, "Decided"): with it the TV draws the subtitles and plays the
 file as it is.
 
+## Backups
+
+Every night at 05:30, [`plex/plex-backup.sh`](plex/plex-backup.sh) (run by `plex-backup.timer`) has Plex's own
+SQLite copy its two databases with SQLite's online backup (a consistent snapshot while Plex keeps running), checks each
+copy with SQLite's integrity check, packs them with `Preferences.xml` and the agents' settings into
+`/var/lib/plex/backups` (`plex-<time>.tar.gz`, about 100 MB, 7 kept), uploads an `age`-encrypted copy to the off-site
+bucket under `plex/`, and pings healthchecks.io, which emails if a night fails or is missed. The Mac pulls the local
+copies daily (30 kept).
+
+What that keeps: the libraries and their settings, watched state and history, collections and edits, the server's
+settings, and its identity and sign-in (so a restore comes back as the same server, without a claim). Not the 7 GB of
+artwork, descriptions and analysis (`Metadata`, `Media`): a metadata refresh and the overnight tasks remake them.
+**`Preferences.xml` holds Plex's sign-in token:** the backups are unencrypted on the host and on the Mac, as for the
+other services; only the off-site copy is encrypted.
+
+### 1. Off-site user (on the Mac)
+
+The off-site stack ([deploy/aws](../aws/README.md)) has a write-only user for Plex, `<stack>-plex`. Update the stack
+(the parameters keep their values):
+
+```bash
+aws cloudformation deploy --region eu-west-2 --stack-name greenhedges-offsite --template-file deploy/aws/offsite.yaml --capabilities CAPABILITY_NAMED_IAM
+```
+
+Then create its access key ("Application running outside AWS") in the console, **IAM → Users →
+`greenhedges-offsite-plex` → Security credentials → Create access key**, straight into your password manager ("Home
+server Plex off-site key").
+
+### 2. Heartbeat
+
+In healthchecks.io, add a check "Plex backup": period **1 day**, grace **2 hours**. Copy its ping URL.
+
+### 3. Settings (on the server)
+
+The bucket, region and `age` public key are the ones the other services use; copied from FreshRSS's:
+
+```bash
+sudo install -m 0600 /dev/null /etc/media-server/backup.env && sudo grep -E '^OFFSITE_(BUCKET|REGION|AGE_RECIPIENT)=' /etc/freshrss/backup.env | sudo tee /etc/media-server/backup.env > /dev/null
+```
+
+Then add the access key and the ping URL, pasted from your password manager and healthchecks.io
+([`plex/backup.env.example`](plex/backup.env.example) has the names):
+
+```bash
+sudoedit /etc/media-server/backup.env
+```
+
+```ini
+OFFSITE_ACCESS_KEY_ID=AKIA…
+OFFSITE_SECRET_ACCESS_KEY=…
+HEARTBEAT_PING_URL=https://hc-ping.com/<uuid>
+```
+
+### 4. Deploy and try it
+
+On the Mac (it makes the backups and staging folders, installs the script and timer, and shows the next run):
+
+```bash
+deploy/media-server/deploy-media-server.sh backup
+```
+
+Then a backup now, on the server:
+
+```bash
+sudo systemctl start plex-backup.service && journalctl -u plex-backup -n 10 --no-pager
+```
+
+It shows `Backed up plex-….tar.gz`, then `Off-site copy uploaded: s3://…/plex/plex-….tar.gz.age`, and the
+healthchecks.io check turns green. Plex keeps playing throughout.
+
+### 5. The Mac's daily pull
+
+On the Mac:
+
+```bash
+deploy/mac/install-backup-pull.sh plex
+```
+
+It installs the launchd job (09:15 daily, into `~/Backups/Plex`) and prints one line. Add that line to
+`~/.ssh/authorized_keys` for your user on the server (`ttt ~/.ssh/authorized_keys`; it limits the key to read-only rsync
+of `/var/lib/plex/backups/`, which you can read through the `media` group). Then try it once, straight away so you can
+allow it in Little Snitch:
+
+```bash
+~/.local/bin/plex-pull-backups
+```
+
+It ends `ok: newest is plex-….tar.gz`.
+
+## Restoring Plex
+
+From a local backup, the Mac's copy (copy it to the server first), or the off-site copy: download
+`plex/plex-<time>.tar.gz.age` from the bucket (it may first need restoring from Glacier Deep Archive, up to 12 hours),
+decrypt it on the Mac with the `age` private key from your password manager
+(`age -d -i <key file> -o plex.tar.gz plex-<time>.tar.gz.age`), and copy it to the server.
+
+On the server, with Plex stopped, its current state moved aside (kept until the restore is checked), and the backup
+unpacked in its place:
+
+```bash
+sudo docker compose -f /opt/plex/compose.yaml down && sudo mv /var/lib/plex/config /var/lib/plex/config.old && sudo install -d -m 0750 -o media -g media /var/lib/plex/config && sudo tar -C /var/lib/plex/config -xzf /var/lib/plex/backups/plex-<time>.tar.gz && sudo chown -R media:media /var/lib/plex/config
+```
+
+Then start it (on the Mac, which also makes the staging folder again):
+
+```bash
+deploy/media-server/deploy-media-server.sh plex backup
+```
+
+It's the same server, signed in, with its libraries, settings and watched state. The artwork comes back as Plex fetches
+it; for all of it at once, each library's ⋯ → **Manage Library → Refresh All Metadata**. The analysis is redone in the
+nightly maintenance window. Once it all looks right: `sudo rm -rf /var/lib/plex/config.old`.
+
+**On a rebuilt server:** set it up as in §1-4 and deploy Plex **without** a claim token, then restore as above.
+
 ## Upgrading
 
 - **Plex:** pick a tag from <https://hub.docker.com/r/plexinc/pms-docker/tags>, change `plex/compose.yaml`, run
@@ -294,8 +410,8 @@ Then Caddy redeployed without its block (§7), and `SERVER.md` updated.
 ## Removing it all
 
 If Plex goes too: `sudo docker compose -f /opt/plex/compose.yaml down --rmi all && sudo rm -rf /opt/plex /var/lib/plex`;
-then `sudo systemctl disable --now media-photos.timer && sudo rm /etc/systemd/system/media-photos.{service,timer} && sudo systemctl daemon-reload`,
+then `sudo systemctl disable --now media-photos.timer plex-backup.timer && sudo rm /etc/systemd/system/{media-photos,plex-backup}.{service,timer} && sudo systemctl daemon-reload`,
 `sudo rm -rf /opt/media-server /etc/media-server`, the four `/etc/fstab` lines (then `sudo systemctl daemon-reload`
 and a reboot, which leaves the shares unmounted), `sudo chattr -i /srv/media/* && sudo rmdir /srv/media/* /srv/media`
 and `sudo deluser media`; the `plex` block out of the Caddyfile and Caddy redeployed. On the old file server: the
-copies' share and the two users. The originals are untouched.
+copies' share and the two users. The originals are untouched. The off-site copies stay in the bucket under `plex/`.

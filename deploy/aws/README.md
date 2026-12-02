@@ -13,6 +13,7 @@
 | `<stack>-presents` | May only `s3:PutObject` under `presents/` (Presents) |
 | `<stack>-sure` | May only `s3:PutObject` under `sure/` (Sure's database dumps, from [its backup script](../sure/backup.sh)) |
 | `<stack>-freshrss` | May only `s3:PutObject` under `freshrss/` (FreshRSS's backups, from [its backup script](../freshrss/backup.sh)) |
+| `<stack>-plex` | May only `s3:PutObject` under `plex/` (Plex's backups, from [its backup script](../media-server/plex/plex-backup.sh)) |
 
 The services encrypt with `age` before uploading (the host holds only the public key), so the bucket only ever sees ciphertext. A leaked key can add files under one prefix, nothing more.
 
@@ -24,7 +25,7 @@ Needs the AWS CLI signed in as an administrator, in the region you want the buck
 aws cloudformation deploy --region eu-west-2 --stack-name greenhedges-offsite --template-file deploy/aws/offsite.yaml --parameter-overrides BucketName=<bucket> --capabilities CAPABILITY_NAMED_IAM
 ```
 
-The stack name prefixes the IAM user names (`greenhedges-offsite-libre`, `greenhedges-offsite-weather`, `greenhedges-offsite-vehicles`, `greenhedges-offsite-payandpensions`, `greenhedges-offsite-utilities`, `greenhedges-offsite-presents`, `greenhedges-offsite-sure`, `greenhedges-offsite-freshrss`). Re-run the same command after changing the template; CloudFormation applies only the difference.
+The stack name prefixes the IAM user names (`greenhedges-offsite-libre`, `greenhedges-offsite-weather`, `greenhedges-offsite-vehicles`, `greenhedges-offsite-payandpensions`, `greenhedges-offsite-utilities`, `greenhedges-offsite-presents`, `greenhedges-offsite-sure`, `greenhedges-offsite-freshrss`, `greenhedges-offsite-plex`). Re-run the same command after changing the template; CloudFormation applies only the difference.
 
 ## Access keys
 
