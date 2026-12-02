@@ -40,10 +40,12 @@ fill the NVMe (the mounts sit on top as usual). `lsattr -d /srv/media/*` shows t
 ## 2. Packages (on the server)
 
 The photo job's tools: libheif's `heif-convert`, ImageMagick and `exiftool`. `cifs-utils` is likely there already
-(the books copy used it).
+(the books copy used it). Ubuntu's libheif has no HEVC decoder of its own, and HEIC photos are HEVC: without
+`libheif-plugin-libde265`, `heif-convert` is there but fails on every HEIC ("Decoder plugin generated an error").
 
 ```bash
-sudo apt install cifs-utils libheif-examples imagemagick libimage-exiftool-perl
+sudo apt install cifs-utils libheif-examples libheif-plugin-libde265 imagemagick libimage-exiftool-perl
+heif-convert --list-decoders | sed -n '/HEIC/,/JPEG/p'   # lists libde265 under "HEIC decoders"
 ```
 
 ## 3. The shares
