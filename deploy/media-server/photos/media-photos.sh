@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The photo job: a copy of the photo share as JPEGs sized for TVs, for the media servers' photo library. Neither Plex
-# nor Jellyfin shows HEIC on Roku, and the share also holds Live Photo videos that a library would show as clips, so the
-# library reads this copy, not the share.
+# The photo job: a copy of the photo share as JPEGs sized for TVs, for the media server's photo library. Plex (like
+# the other media servers) doesn't show HEIC on Roku, and the share also holds Live Photo videos that a library would
+# show as clips, so the library reads this copy, not the share.
 #
 # The copies go to a share of their own on the old file server, mounted read-write at /srv/media/photos-tv (later a
 # dataset on the home server's own drives, at the same path), beside the originals' read-only /srv/media/photos.

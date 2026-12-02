@@ -1,37 +1,36 @@
 # Media server: host setup
 
-The media server trial: **Jellyfin** and **Plex** side by side in Docker, reading the old file server's video and
-photo shares (mounted read-only on the host), transcoding on the graphics chip, and published on the **LAN** for the
-Roku TVs as well as through Caddy for the tailnet. Plus the **photo job**, which keeps a JPEG copy of the photo share
-sized for TVs (no server shows HEIC on Roku), in a share of its own on the old file server. Why it's set up this way, and what the trial should show:
-[docs/media-server/PLAN.md](../../docs/media-server/PLAN.md). The details: the comments in
-[`jellyfin/compose.yaml`](jellyfin/compose.yaml), [`plex/compose.yaml`](plex/compose.yaml) and
+The media server: **Plex** in Docker, reading the old file server's video, music and photo shares (mounted read-only
+on the host), transcoding on the graphics chip, and published on the **LAN** for the Roku TVs as well as through Caddy
+for the tailnet. Plus the **photo job**, which keeps a JPEG copy of the photo share sized for TVs (Plex doesn't show
+HEIC on Roku), in a share of its own on the old file server. Plex was chosen over Jellyfin after a trial of both
+(2026-12-02); why it's set up this way, and the trial: [docs/media-server/PLAN.md](../../docs/media-server/PLAN.md).
+The details: the comments in [`plex/compose.yaml`](plex/compose.yaml) and
 [`photos/media-photos.sh`](photos/media-photos.sh).
 
 **First:** Docker (Libre collector's [HOST-SETUP §9](../libre/HOST-SETUP.md)), Caddy
-([deploy/caddy/HOST-SETUP.md](../caddy/HOST-SETUP.md)) and the **RAM upgrade** (done 2026-11-28: 32 GB): each server is capped at 2 GB, the
+([deploy/caddy/HOST-SETUP.md](../caddy/HOST-SETUP.md)) and the **RAM upgrade** (done 2026-11-28: 32 GB): Plex is capped at 2 GB, the
 photo job at 1.5 GB.
 
 | Where | What |
 |---|---|
 | `/srv/media/{videos,music,photos}` | The old file server's video, music and photo shares, read-only CIFS automounts, owned by `media`. Films and TV are folders in the video share. Its "Extra" shares are private and never mounted |
 | `/srv/media/photos-tv` | The photo job's copies: a share of their own on the old file server, mounted read-write. Later a dataset on the home server's drives, at the same path |
-| `/etc/media-server/` | `compose.env` (LAN address and ids, for both servers), `smb-credentials` (reader), `smb-credentials-tv` (writer), `photos.env` |
-| `/opt/jellyfin`, `/var/lib/jellyfin/{config,cache}` | Jellyfin's compose file; its settings, library database and caches (`media`) |
+| `/etc/media-server/` | `compose.env` (LAN address and ids, for Plex), `smb-credentials` (reader), `smb-credentials-tv` (writer), `photos.env` |
 | `/opt/plex`, `/var/lib/plex/config` | Plex's compose file; its whole state (`media`) |
 | `/opt/media-server/media-photos.sh` | The photo job, run by `media-photos.timer` |
 
 ## 1. The media user and folders (on the server)
 
-A system user that runs both servers and the photo job, and owns everything they write. You join its group, to read
-the copies and the servers' folders without sudo.
+A system user that runs Plex and the photo job, and owns everything they write. You join its group, to read the
+copies and Plex's folders without sudo.
 
 ```bash
 sudo adduser --system --group --no-create-home --home /nonexistent media && sudo usermod -aG media "$USER"
 ```
 
 ```bash
-sudo install -d -m 0755 /srv/media /srv/media/videos /srv/media/music /srv/media/photos /srv/media/photos-tv /etc/media-server && sudo chattr +i /srv/media/videos /srv/media/music /srv/media/photos /srv/media/photos-tv && sudo install -d -m 0750 -o media -g media /var/lib/jellyfin /var/lib/jellyfin/config /var/lib/jellyfin/cache /var/lib/plex /var/lib/plex/config
+sudo install -d -m 0755 /srv/media /srv/media/videos /srv/media/music /srv/media/photos /srv/media/photos-tv /etc/media-server && sudo chattr +i /srv/media/videos /srv/media/music /srv/media/photos /srv/media/photos-tv && sudo install -d -m 0750 -o media -g media /var/lib/plex /var/lib/plex/config
 ```
 
 `chattr +i` makes the empty mount folders unwritable while nothing is mounted on them, so a missing share can never
@@ -61,7 +60,7 @@ heif-convert --list-decoders | sed -n '/HEIC/,/JPEG/p'   # lists libde265 under 
 - A **writer** user that may **read and write** the copies' share, and nothing else.
 
 Each with a long random password, saved in your password manager ("Old file server media reader" and "… media
-writer"). Two users, so the job that writes can't touch the originals, and the servers can't change anything.
+writer"). Two users, so the job that writes can't touch the originals, and Plex can't change anything.
 
 **On the server:** their credentials, in root-only files. Create them empty, then type each password in yourself:
 
@@ -115,9 +114,9 @@ The four shares listed as `media`, the write test silent, and `findmnt` showing 
 **Later, the hard drives:** mount their datasets at the same `/srv/media/...` paths (and take these lines out), and the
 libraries carry on without a rescan.
 
-## 4. The servers' settings file
+## 4. Plex's settings file
 
-Both servers read the same small file: the LAN address they publish on, and the ids they run as. It's written from the
+A small file: the LAN address Plex publishes on, and the ids it runs as. It's written from the
 host's own values (check the interface name with `ip -br addr` if it isn't `enp1s0`):
 
 ```bash
@@ -127,78 +126,26 @@ printf 'LAN_ADDRESS=%s\nMEDIA_UID=%s\nMEDIA_GID=%s\nRENDER_GID=%s\nPLEX_CLAIM=\n
 Check it shows the LAN address and three numbers. The LAN address must be a **DHCP reservation** on the router (it
 already is: everything here uses it).
 
-## 5. Jellyfin
+## 5. Plex
 
 **Deploy (on the Mac):**
-
-```bash
-deploy/media-server/deploy-media-server.sh jellyfin
-```
-
-It ends with the container `healthy`, `GET /health: HTTP 200`, and the graphics chip's driver with its H.264 and HEVC
-profiles (`VLD` decode, `EncSlice` encode). No profiles listed: stop and check `/dev/dri/renderD128` and the render
-group.
-
-**First run, from the Mac on the LAN** (not over Tailscale: the LAN port is open, so no tunnel is needed), straight
-after the deploy, as whoever gets there first becomes the administrator: `http://<server LAN name>:8096`.
-
-1. **Language** English (UK); **administrator** account (save it in your password manager first, "Home server
-   Jellyfin").
-2. **Libraries** (Jellyfin's paths, not the host's):
-   - **Movies:** content type Movies, folder `/media/videos/Movies`.
-   - **Music Videos:** content type Music Videos, folder `/media/videos/Music`.
-   - **TV:** content type Shows, folder `/media/videos/TV`.
-   - **YouTube:** content type Shows, folder `/media/videos/YouTube` (a folder per series, episodes named `s01e01`).
-   - **Theatre:** content type Movies, folder `/media/videos/Theatre`.
-   - **Music:** content type Music, folder `/media/music` (the music share: MP3 and AAC; its iTunes `.m4p` purchases
-     are copy-protected and won't play anywhere but Apple's apps).
-   - Only those folders of the video share: its other folders (`West Ham`, `Wildlife Cam`) stay out unless you add a
-     library for one later.
-   - **Photos:** content type Photos, folder `/media/photos-tv` (the photo job's copies, §7; empty until it has run).
-     Not `/media/photos`: the originals have HEIC and Live Photo videos.
-   - For each: metadata language English, country United Kingdom; **real-time monitoring off** (SMB shares don't
-     report changes: the scheduled scan picks them up); **trickplay images off** (lots of writes and CPU for scrub-bar
-     previews).
-3. **Remote access:** leave "Allow remote connections" **on** (the tailnet comes through Caddy, which Jellyfin counts
-   as remote); automatic port mapping (UPnP) **off**. Nothing is published to the internet either way.
-
-Then, as administrator, **Dashboard**:
-
-- **Playback → Transcoding:**
-  - Hardware acceleration **Video Acceleration API (VAAPI)**, device `/dev/dri/renderD128`.
-  - Hardware decoding for **H264, HEVC, HEVC 10bit, VP9, VP9 10bit** (not AV1: the chip can't).
-  - Hardware encoding **on**. HEVC encoding **off** to start (H.264 suits every Roku).
-  - **Tone mapping on** (HDR films with burnt-in subtitles come out in SDR).
-  - **Throttle transcodes on**, **delete segments on**.
-  - Transcode path: empty, or `/cache/transcodes` (the memory-backed folder). Anything else writes to the NVMe.
-- **Networking:** Known proxies: the Jellyfin network's gateway, from
-  `sudo docker network inspect jellyfin_jellyfin_net --format '{{(index .IPAM.Config 0).Gateway}}'` (Caddy's requests
-  arrive from it). LAN networks: the LAN's range (from the private notes), so the TVs count as local.
-- **Users:** an account for each person in the house (passwords in your password manager), not administrators.
-
-**Over the tailnet:** the Caddyfile's `jellyfin` name (§8), `https://jellyfin.<home domain>`, for the phone, iPad and
-Mac apps.
-
-**The Roku TVs:** add the **Jellyfin** channel, server `http://<server LAN address>:8096` (the address, in case a TV
-can't resolve the LAN name), and sign in.
-
-## 6. Plex
-
-**The claim token** ties the new server to the Plex account and lasts four minutes, so: get one from
-<https://plex.tv/claim> (signed in), put it after `PLEX_CLAIM=` in `/etc/media-server/compose.env`, and deploy straight
-away:
-
-```bash
-sudoedit /etc/media-server/compose.env
-```
 
 ```bash
 deploy/media-server/deploy-media-server.sh plex
 ```
 
-Once the deploy says `healthy` and `GET /identity: HTTP 200`, **empty `PLEX_CLAIM=`** again (the deploy reminds you).
-No restart is needed: the token is only read at the first start, and the next deploy recreates the container without
-it.
+It ends with the container `healthy` and `GET /identity: HTTP 200`.
+
+**The claim** ties the new server to the Plex account. Plex reads a claim token only at its first start, when it has
+no token of its own, and a token lasts four minutes, so it's quickest as one command on the server: get a token from
+<https://plex.tv/claim> (signed in), run this, and paste the token at the prompt. It recreates the container with the
+token, checks the claim (`claimed="1"`), and empties `PLEX_CLAIM=` again whatever happens:
+
+```bash
+read -rp "Claim token: " t && sudo sed -i "s|^PLEX_CLAIM=.*|PLEX_CLAIM=$t|" /etc/media-server/compose.env && sudo docker compose -f /opt/plex/compose.yaml up -d --force-recreate && sleep 30 && curl -s http://127.0.0.1:32400/identity | grep -o 'claimed="[01]"'; sudo sed -i 's|^PLEX_CLAIM=.*|PLEX_CLAIM=|' /etc/media-server/compose.env
+```
+
+`claimed="0"`: the token expired first; run it again with a fresh one.
 
 **Does the plex user get the graphics chip?** The image runs Plex as its own `plex` user (with the media user's ids),
 which needs the render group:
@@ -219,20 +166,31 @@ library expects audio) `/media/videos/Music`; **TV** (type TV Shows) `/media/vid
 **Settings**, with **Show Advanced** on:
 
 - **Remote Access: disabled.** Nothing is published to the internet.
-- **Network:** Custom server access URLs `https://plex.<home domain>:443` (the tailnet, through Caddy, §8); Secure
-  connections **Preferred**; no IP addresses allowed without auth.
+- **Network:** Custom server access URLs `https://plex.<home domain>:443` (the tailnet, through Caddy, §7); Secure
+  connections **Preferred**; no IP addresses allowed without auth. **LAN Networks:** the LAN's range and Docker's,
+  `<LAN range>,172.16.0.0/12` (the LAN range from the private notes). Behind Docker, Plex can't tell the TVs are local
+  without it, and treats them as remote: the dashboard's bandwidth graph shows them as Remote, and remote-streaming
+  limits could apply. (Plex's log labels requests `(WAN)` either way.)
 - **Transcoder:** Use hardware acceleration when available **on**, hardware-accelerated video encoding **on**, HDR
   tone mapping **on**; Transcoder temporary directory `/transcode` (the memory-backed folder).
 - **Library:** Scan my library periodically **on** (daily); Run a partial scan when changes are detected **off** (SMB
-  doesn't report changes).
-- **General / privacy:** turn off what you don't want sent to Plex (crash reports, usage data).
+  doesn't report changes). Generate intro and credits video markers **as a scheduled task** (not "…and when media is
+  added"): detecting them decodes every title, several CPU cores for a few minutes each, so it belongs in the overnight
+  maintenance window (Scheduled Tasks, 02:00-05:00), not straight after a big scan. Video preview thumbnails **never**
+  (the biggest job of all, and lots of writes).
+- **Each video library** (⋯ → Edit Library → Advanced): Collections **Hide collections but show their items**. Most of
+  the MP4 films carry iTunes tags whose Album is the film's title, and Plex makes each Album a collection, so without
+  this most of them show twice, as the film and as a one-film collection. At least Movies and Music Videos.
+- **Privacy:** turn off what you don't want sent to Plex (crash reports here; usage data isn't among the server's settings:
+  look in the Plex account's settings).
 
-**The Roku TVs:** the **Plex** channel, signed in to the Plex account: the new server shows beside the old one. Pick it
-by name.
+**The Roku TVs:** the **Plex** channel, signed in to the Plex account; pick this server by name (the app remembers the
+last server it used). In the app's own settings, **Allow DTS-MA on**: without it the app won't direct play films with
+DTS-HD MA audio, and Plex converts their audio to Dolby Digital Plus.
 
-**The old file server's Plex** stays until the trial is decided (PLAN.md, step 9): don't remove its libraries yet.
+**The old file server's Plex:** turn it off once this one is set up, so the TVs can't go back to it.
 
-## 7. The photo job
+## 6. The photo job
 
 A healthchecks.io check, "Media photos", period **1 day**, grace **6 hours** (the first run takes hours). Then its
 settings file, with the ping URL typed in yourself:
@@ -280,64 +238,64 @@ touching anything. It runs again the next night, or start it once the server is 
 if photos really were deleted, run it once with `PHOTOS_MAX_DELETE_PERCENT=100` set
 (`sudo -u media env PHOTOS_MAX_DELETE_PERCENT=100 /opt/media-server/media-photos.sh`).
 
-## 8. Caddy
+## 7. Caddy
 
-The Caddyfile has the `jellyfin` and `plex` names. Load it (on the Mac):
+The Caddyfile has the `plex` name. Load it (on the Mac):
 
 ```bash
 deploy/caddy/deploy-caddy.sh
 ```
 
-Then from a tailnet device: `https://jellyfin.<home domain>` shows Jellyfin's sign-in, `https://plex.<home domain>/web`
-Plex's.
+Then from a tailnet device: `https://plex.<home domain>/web` shows Plex's sign-in.
 
-## 9. Check
+## 8. Check
 
-**Both running, and their memory:**
-
-```bash
-sudo docker compose -f /opt/jellyfin/compose.yaml ps && sudo docker compose -f /opt/plex/compose.yaml ps && sudo docker stats --no-stream jellyfin-jellyfin-1 plex-plex-1
-```
-
-**The LAN ports, on the LAN address only** (plus `127.0.0.1` for Caddy):
+**Running, and its memory:**
 
 ```bash
-sudo ss -tlnp | grep -E ':(8096|32400)\b'
+sudo docker compose -f /opt/plex/compose.yaml ps && sudo docker stats --no-stream plex-plex-1
 ```
 
-**A transcode in hardware:** play a film with a PGS track on a Roku TV, with the subtitles on. Jellyfin: Dashboard →
-Active devices → the stream's info shows the transcode reason (subtitle) and the video codecs; the log line for it
-(`sudo docker compose -f /opt/jellyfin/compose.yaml logs --since 5m | grep -i vaapi`) shows VA-API. Plex: Dashboard
-shows the stream as `Transcode (hw)`. And the graphics chip busy, the CPU not:
+**The LAN port, on the LAN address only** (plus `127.0.0.1` for Caddy):
+
+```bash
+sudo ss -tlnp | grep -E ':32400\b'
+```
+
+**A transcode in hardware:** play a film with a PGS track on a Roku TV, with the subtitles on. Plex's Dashboard shows
+the stream as `Transcode (hw)`, and the graphics chip is busy, the CPU not:
 
 ```bash
 cat /sys/class/drm/card1/device/gpu_busy_percent && top -bn1 | head -15
 ```
 
-The test set (PLAN.md, "Before it starts" and step 7) and its results go in the private notes.
+**10-bit HEVC** is the exception: Plex's own graphics drivers can't decode it on this chip, so a 10-bit HEVC film that
+needs a transcode (PGS subtitles, mostly) is decoded and encoded in software, most of the CPU for the whole film. Give
+those films a text (SRT) subtitle track instead (PLAN.md, "Decided"): with it the TV draws the subtitles and plays the
+file as it is.
 
 ## Upgrading
 
-- **Jellyfin:** pick a release from <https://github.com/jellyfin/jellyfin/releases> and read its notes; change the
-  `image:` tag in `jellyfin/compose.yaml` (the full tag from Docker Hub) and run
-  `deploy/media-server/deploy-media-server.sh jellyfin`.
 - **Plex:** pick a tag from <https://hub.docker.com/r/plexinc/pms-docker/tags>, change `plex/compose.yaml`, run
-  `deploy/media-server/deploy-media-server.sh plex`.
+  `deploy/media-server/deploy-media-server.sh plex`. Never Plex's own "update available" button: an update inside
+  the container is lost when it's recreated.
 - **The photo job:** `deploy/media-server/deploy-media-server.sh photos` after a change.
 
-## Removing one (when the trial decides)
+## Removing Jellyfin (after the trial, 2026-12-02)
 
-The loser, on the server (`jellyfin` or `plex`):
+Once, on the server: the container, its image and its folders. Its LAN port (8096) goes with the container.
 
 ```bash
-sudo docker compose -f /opt/plex/compose.yaml down --rmi all && sudo rm -rf /opt/plex /var/lib/plex
+sudo docker compose -f /opt/jellyfin/compose.yaml down --rmi all && sudo rm -rf /opt/jellyfin /var/lib/jellyfin
 ```
 
-Then its block out of `deploy/caddy/Caddyfile` and Caddy redeployed, its compose file out of the repository, and
-`SERVER.md` updated. Its LAN port goes with the container.
+Then Caddy redeployed without its block (§7), and `SERVER.md` updated.
 
-**Everything** (if neither stays): both servers as above; then
-`sudo systemctl disable --now media-photos.timer && sudo rm /etc/systemd/system/media-photos.{service,timer} && sudo systemctl daemon-reload`,
+## Removing it all
+
+If Plex goes too: `sudo docker compose -f /opt/plex/compose.yaml down --rmi all && sudo rm -rf /opt/plex /var/lib/plex`;
+then `sudo systemctl disable --now media-photos.timer && sudo rm /etc/systemd/system/media-photos.{service,timer} && sudo systemctl daemon-reload`,
 `sudo rm -rf /opt/media-server /etc/media-server`, the four `/etc/fstab` lines (then `sudo systemctl daemon-reload`
 and a reboot, which leaves the shares unmounted), `sudo chattr -i /srv/media/* && sudo rmdir /srv/media/* /srv/media`
-and `sudo deluser media`. On the old file server: the copies' share and the two users. The originals are untouched.
+and `sudo deluser media`; the `plex` block out of the Caddyfile and Caddy redeployed. On the old file server: the
+copies' share and the two users. The originals are untouched.

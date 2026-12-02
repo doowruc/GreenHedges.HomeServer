@@ -5,9 +5,9 @@ the home server, and for choosing the software: **Jellyfin** or **Plex**, tried 
 keeps the files and goes on sharing them over SMB until the home server's hard drives go in; the media server reads
 them from there, then from the drives.
 
-**Status:** planned 2026-11-24; deploy files in `deploy/media-server/` (step 2, 2026-11-26); the old file server's
-accounts and the copies' share set up (step 3, 2026-11-26); the RAM upgrade it waited for done (step 1, 2026-11-28,
-see "Before it starts"). **Next: step 4**, the server setup. Nothing deployed yet (checked 2026-11-28).
+**Status:** **decided 2026-12-02: Plex.** Both servers deployed and tested on a Roku TV (steps 4-7, 2026-11-29 to
+2026-12-02; results under "Results"); Plex chosen for its Roku app (step 9), Jellyfin removed. **Next:** backups for
+Plex, the old file server's Plex turned off, and SRT tracks for the 10-bit HEVC films with PGS subtitles only.
 
 ## What it has to do
 
@@ -218,18 +218,18 @@ heartbeat and Mac pull. Not the cache or metadata (rebuilt by a rescan).
    `docs/media-server/README.md`; the `jellyfin` and `plex` blocks in the Caddyfile; the README's list of services.
 3. **(done) Old file server (by hand):** a reader account for the video, music and photo shares, a writer account and a
    share for the photo copies. Done 2026-11-26.
-4. **Server (my commands):** the `media` user, the credentials file and mounts, the folders; check the mounts as
+4. **(done, 2026-11-29) Server (my commands):** the `media` user, the credentials file and mounts, the folders; check the mounts as
    `media`; `vainfo` in the Jellyfin container. Run the deploy script; redeploy Caddy.
-5. **First run:** Jellyfin's admin account and household accounts, the libraries, the transcoding settings; Plex signed
+5. **(done, 2026-11-29) First run:** Jellyfin's admin account and household accounts, the libraries, the transcoding settings; Plex signed
    in with the claim token, the same libraries, Remote Access off. Passwords in 1Password.
-6. **The photo job:** a dry run (it counts the photos), then the first full run; the copies are both servers' photo
+6. **(done, 2026-12-02) The photo job:** a dry run (it counts the photos), then the first full run; the copies are both servers' photo
    library.
-7. **The test set, on a Roku TV, in both:** each file played for ten minutes, with the server's dashboard showing
+7. **(done, 2026-12-02; not two streams at once) The test set, on a Roku TV, in both:** each file played for ten minutes, with the server's dashboard showing
    whether the transcode is in hardware (Jellyfin: "(HW)" in the playback info; Plex: "(hw)" on the dashboard), the CPU
    use, and whether it keeps up (no buffering). Two streams at once. The photos: HEIC copies shown the right way up and
    in date order. Results in the private notes.
-8. **A week or two of real use**, on the TVs.
-9. **Decide:** keep one, remove the other (container, image, folders, LAN port). Then: backups for the winner, the
+8. **A week or two of real use**, on the TVs. (Skipped: the Roku app decided it.)
+9. **(decided 2026-12-02: Plex) Decide:** keep one, remove the other (container, image, folders, LAN port). Then: backups for the winner, the
    old file server's Plex turned off, and `SERVER.md` updated.
 
 ## What decides it
@@ -248,7 +248,30 @@ On the server: `sudo docker compose -f /opt/<server>/compose.yaml down --rmi all
 Caddy's `jellyfin` and `plex` blocks. On the old file server, the copies' share and the two accounts; the original
 shares are never changed.
 
+## Results (2026-12-02)
+
+On a Roku TV whose audio goes to an AV receiver over HDMI ARC (not eARC, so DTS core or Dolby Digital Plus at most):
+
+| | Jellyfin | Plex |
+|---|---|---|
+| 720p H.264, PGS subtitles | GPU decode and encode, overlay on the CPU, under one core | the same |
+| 1080p HEVC 8-bit, PGS | (not tried; Jellyfin decodes all HEVC on the GPU) | GPU decode and encode, about two cores |
+| 1080p HEVC **10-bit**, PGS | GPU decode and encode, 3.6x real time | **software** ("no hardware decode accelerator found"), nearly all eight threads |
+| DTS-HD MA while burning in subtitles | converted to AC3 640k (the Roku app asks for AC3) | passed through |
+| The same film with an SRT track | direct play | direct play, with the app's "Allow DTS-MA" on |
+| Subtitles | plain | nicer |
+| HEIC photos (as the job's JPEG copies) | right way up, all 47,948 | the same |
+
+Plex's weak point is narrower than feared: its bundled drivers can't decode **10-bit HEVC** on this AMD chip, and
+that only matters when such a film has to be transcoded. 24 titles here are 10-bit HEVC with PGS subtitles only, and
+an SRT track avoids the transcode altogether (the TV draws the subtitles and plays the file as it is). The Roku TV
+ignores italics in SRT.
+
 ## Decided
+
+- **Plex** (2026-12-02): both pass for everything but 10-bit HEVC with burnt-in subtitles (Plex), and the Roku app's
+  feel decided it, as planned ("What decides it"). The 10-bit HEVC films with PGS subtitles only get SRT tracks.
+  Jellyfin removed from the server and the repository.
 
 - **The LAN exception** (2026-11-24): a LAN-only port for the TVs is acceptable, as in "Network: the TVs need a LAN
   port": bound to the server's LAN address only, nothing public, Plex's Remote Access off. No alternative lets a Roku

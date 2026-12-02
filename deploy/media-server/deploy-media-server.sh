@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Install or update the media servers on trial and the photo job on the host:
-#   jellyfin  Jellyfin's compose file into /opt/jellyfin, then pull, (re)start and check it answers
-#   plex      Plex's into /opt/plex, the same way
+# Install or update the media server (Plex) and the photo job on the host:
+#   plex      Plex's compose file into /opt/plex, then pull, (re)start and check it answers
 #   photos    the photo job (media-photos.sh) into /opt/media-server, its service and timer into systemd, the timer
-#             enabled. It doesn't start the job: the first run is by hand (HOST-SETUP.md §7)
-#   all       all three (the default)
-# Run on the dev machine:  deploy/media-server/deploy-media-server.sh [jellyfin|plex|photos|all ...] [user@host]
+#             enabled. It doesn't start the job: the first run is by hand (HOST-SETUP.md §6)
+#   all       both (the default)
+# Run on the dev machine:  deploy/media-server/deploy-media-server.sh [plex|photos|all ...] [user@host]
 # The host defaults to COLLECTORS_SSH from deploy/local.env (see local.env.example).
 # The host must be prepared first (deploy/media-server/HOST-SETUP.md). You'll be asked for your sudo password on the
 # host.
@@ -18,7 +17,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ -f "$HERE/../local.env" ]; then . "$HERE/../local.env"; fi
 
 usage() {
-  echo "Usage: deploy/media-server/deploy-media-server.sh [jellyfin|plex|photos|all ...] [user@host]" >&2
+  echo "Usage: deploy/media-server/deploy-media-server.sh [plex|photos|all ...] [user@host]" >&2
   echo "       (the host defaults to COLLECTORS_SSH in deploy/local.env)" >&2
   exit 2
 }
@@ -27,18 +26,18 @@ TARGETS=()
 HOST=""
 for arg in "$@"; do
   case "$arg" in
-    jellyfin|plex|photos) TARGETS+=("$arg") ;;
-    all) TARGETS+=(jellyfin plex photos) ;;
+    plex|photos) TARGETS+=("$arg") ;;
+    all) TARGETS+=(plex photos) ;;
     -*) usage ;;
     *) [ -z "$HOST" ] || usage; HOST="$arg" ;;
   esac
 done
-[ "${#TARGETS[@]}" -gt 0 ] || TARGETS=(jellyfin plex photos)
+[ "${#TARGETS[@]}" -gt 0 ] || TARGETS=(plex photos)
 HOST="${HOST:-${COLLECTORS_SSH:-}}"
 [ -n "$HOST" ] || usage
 # One of each, in a fixed order.
 WANT=""
-for t in jellyfin plex photos; do
+for t in plex photos; do
   case " ${TARGETS[*]} " in *" $t "*) WANT="$WANT $t" ;; esac
 done
 WANT="${WANT# }"
@@ -51,10 +50,9 @@ trap cleanup EXIT
 
 echo "==> Copying the media server files ($WANT) to $HOST"
 ssh "${SSH_OPTS[@]}" -fN "$HOST"
-ssh "${SSH_OPTS[@]}" "$HOST" 'rm -rf ~/media-server-release && mkdir -p ~/media-server-release/jellyfin ~/media-server-release/plex ~/media-server-release/photos'
+ssh "${SSH_OPTS[@]}" "$HOST" 'rm -rf ~/media-server-release && mkdir -p ~/media-server-release/plex ~/media-server-release/photos'
 for t in $WANT; do
   case "$t" in
-    jellyfin) scp -q "${SSH_OPTS[@]}" "$HERE/jellyfin/compose.yaml" "$HOST:media-server-release/jellyfin/" ;;
     plex) scp -q "${SSH_OPTS[@]}" "$HERE/plex/compose.yaml" "$HOST:media-server-release/plex/" ;;
     photos) scp -q "${SSH_OPTS[@]}" "$HERE/photos/media-photos.sh" "$HERE/photos/media-photos.service" \
       "$HERE/photos/media-photos.timer" "$HOST:media-server-release/photos/" ;;
@@ -74,7 +72,7 @@ id media >/dev/null 2>&1 || { echo "No media user (HOST-SETUP.md §1)"; exit 1; 
 need -f /etc/media-server/compose.env
 need -d /srv/media
 
-# A server: its folders, its compose file, the .env link, then pull and start.
+# The server: its folders, its compose file, the .env link, then pull and start.
 server() {
   local name="$1"; shift
   local dir="/opt/$name"
@@ -94,23 +92,13 @@ server() {
 
 for t in $WANT; do
   case "$t" in
-    jellyfin)
-      echo "--- Jellyfin"
-      server jellyfin /var/lib/jellyfin/config /var/lib/jellyfin/cache
-      code="$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8096/health 2>/dev/null || true)"
-      echo "Jellyfin GET /health: HTTP $code"
-      echo "Graphics chip in the container (vainfo, if the image has it):"
-      sudo docker compose -f /opt/jellyfin/compose.yaml exec -T jellyfin sh -c \
-        'if [ -x /usr/lib/jellyfin-ffmpeg/vainfo ]; then /usr/lib/jellyfin-ffmpeg/vainfo --display drm --device /dev/dri/renderD128 2>&1 | grep -E "Driver version|VAProfile(H264|HEVC).*(EncSlice|VLD)" ; else echo "  (no vainfo in the image)"; fi' || true
-      echo
-      ;;
     plex)
       echo "--- Plex"
       server plex /var/lib/plex/config
       code="$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:32400/identity 2>/dev/null || true)"
       echo "Plex GET /identity: HTTP $code"
       if sudo grep -qE '^PLEX_CLAIM=.+' /etc/media-server/compose.env; then
-        echo "PLEX_CLAIM is still set in /etc/media-server/compose.env: once Plex shows up in your account, empty it (HOST-SETUP.md §6)."
+        echo "PLEX_CLAIM is still set in /etc/media-server/compose.env: once Plex shows up in your account, empty it (HOST-SETUP.md §5)."
       fi
       echo
       ;;
