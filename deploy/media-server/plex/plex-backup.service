@@ -1,0 +1,23 @@
+# Plex's nightly backup (plex-backup.sh), started by plex-backup.timer. Installed by
+# deploy/media-server/deploy-media-server.sh into /etc/systemd/system/. Runs as root, since it uses docker (the admin user
+# isn't in the docker group); writes only the backups folder and the staging folder (Plex's SQLite writes the copies
+# there, in its container). Settings: /etc/media-server/backup.env (root, 0600). Run it now with
+# `sudo systemctl start plex-backup.service`; its output is in `journalctl -u plex-backup`.
+[Unit]
+Description=Plex backup
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/media-server/plex-backup.sh
+EnvironmentFile=/etc/media-server/backup.env
+Nice=10
+IOSchedulingClass=idle
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ReadWritePaths=/var/lib/plex/backups /var/lib/plex/config/backup-staging

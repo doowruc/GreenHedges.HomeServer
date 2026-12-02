@@ -22,6 +22,9 @@ Setting it up, checking it and removing it: [deploy/media-server/HOST-SETUP.md](
 - **New films or photos** on the shares are picked up by the servers' scheduled scans (SMB doesn't report changes), and
   new photos by the nightly job. To see them sooner: the library's ⋯ → Scan Library Files; the photos, `sudo systemctl start --no-block media-photos.service`.
 - **The photo job's last run:** `journalctl -u media-photos -n 20` (and its healthchecks.io check).
+- **Backups:** Plex's databases and settings nightly at 05:30 (`journalctl -u plex-backup -n 10`, its healthchecks.io
+  check "Plex backup"), 7 kept in `/var/lib/plex/backups`, 30 on the Mac, encrypted off-site. Restoring:
+  HOST-SETUP.md, "Restoring Plex".
 - **A film that won't play** on a TV: Plex's dashboard shows whether it's transcoding, why, and whether in hardware
   ("(hw)"). PGS subtitles always mean a transcode; a text (SRT) track for that film avoids it. A file whose name
   starts with a dot is hidden on Linux, so neither scan sees it.

@@ -205,9 +205,18 @@ A small job on the server that keeps a JPEG copy of every photo, for the media s
 
 ### Backups
 
-During the trial: **none**. The libraries rebuild from the files, and the JPEG copies from the originals. If the
-winner stays: its config folder (watched status, users, settings) backed up nightly with the usual off-site copy,
-heartbeat and Mac pull. Not the cache or metadata (rebuilt by a rescan).
+During the trial: **none**. The libraries rebuild from the files, and the JPEG copies from the originals.
+
+**Plex** (planned and built 2026-12-02; HOST-SETUP.md, "Backups"): nightly at 05:30, after the photo job, Plex's
+maintenance window and the other backups. Its two databases (311 MB: libraries, watched state, history, collections)
+copied with SQLite's online backup by Plex's own SQLite inside the container, so Plex keeps running and the copy is
+consistent; each integrity-checked; packed with `Preferences.xml` (settings, identity, sign-in token) and the agents'
+settings: about 100 MB compressed, 7 kept on the server, 30 on the Mac, an `age`-encrypted copy off-site under `plex/`
+(its own write-only user), a healthchecks.io heartbeat. Not `Metadata` and `Media` (7.4 GB of artwork and analysis,
+remade by a refresh and the nightly tasks), the cache, codecs, drivers or logs, nor Plex's own three-daily database
+copies (left on, as a second local copy). Stopping Plex for a file copy, as Plex's own guidance has it, was the
+alternative: a nightly interruption for nothing, while the online backup and the integrity check give the same
+consistency. The JPEG copies of the photos aren't backed up: the job remakes them.
 
 ## Steps
 

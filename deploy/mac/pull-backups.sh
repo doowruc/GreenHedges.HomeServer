@@ -2,7 +2,7 @@
 # Pull one service's backups from the host to this Mac. Run daily by launchd, or by hand to test (see
 # install-backup-pull.sh, which installs this as ~/.local/bin/<service>-pull-backups).
 # Uses a dedicated SSH key that the host restricts to read-only rsync of that service's backups folder.
-# Backups are <name>-<UTC time>.<extension>.gz: .db.gz for the collectors (SQLite), .bak.gz for the web apps (SQL Server), .dump.gz for Sure (PostgreSQL), .tar.gz for FreshRSS.
+# Backups are <name>-<UTC time>.<extension>.gz: .db.gz for the collectors (SQLite), .bak.gz for the web apps (SQL Server), .dump.gz for Sure (PostgreSQL), .tar.gz for FreshRSS and Plex.
 set -euo pipefail
 
 # Braces make bash read the whole script before running it, so editing the file mid-run can't break a run.
@@ -11,7 +11,7 @@ set -euo pipefail
 # The service comes from this script's installed name (<service>-pull-backups), and the settings from
 # the file the installer writes.
 NAME="$(basename "$0")"; NAME="${NAME%-pull-backups}"
-case "$NAME" in librecollector|weathercollector|vehiclemanager|payandpensions|utilities|presents|sure|freshrss) ;;
+case "$NAME" in librecollector|weathercollector|vehiclemanager|payandpensions|utilities|presents|sure|freshrss|plex) ;;
   *) echo "Run this as <service>-pull-backups, as deploy/mac/install-backup-pull.sh installs it" >&2; exit 2 ;; esac
 CONFIG="$HOME/.config/$NAME/backup-pull.env"
 if [ -f "$CONFIG" ]; then . "$CONFIG"; fi
@@ -19,7 +19,7 @@ HOST="${BACKUP_HOST:-}"
 REMOTE_USER="${BACKUP_USER:-}"
 DEST="${BACKUP_DIR:-}"
 [ -n "$HOST" ] && [ -n "$REMOTE_USER" ] && [ -n "$DEST" ] || {
-  case "$NAME" in vehiclemanager) ARG=vehicle-manager ;; payandpensions) ARG=pay-and-pensions ;; utilities) ARG=utilities ;; presents) ARG=presents ;; sure) ARG=sure ;; freshrss) ARG=freshrss ;; *) ARG="${NAME%collector}" ;; esac
+  case "$NAME" in vehiclemanager) ARG=vehicle-manager ;; payandpensions) ARG=pay-and-pensions ;; utilities) ARG=utilities ;; presents) ARG=presents ;; sure) ARG=sure ;; freshrss) ARG=freshrss ;; plex) ARG=plex ;; *) ARG="${NAME%collector}" ;; esac
   echo "No settings for $NAME in $CONFIG: run deploy/mac/install-backup-pull.sh $ARG" >&2; exit 2; }
 KEY="$HOME/.ssh/${NAME}_backup"
 KEEP=30                                                  # the host keeps 7; the Mac keeps a month
