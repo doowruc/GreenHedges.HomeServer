@@ -72,11 +72,14 @@ esac
 case "$REPORT_WHEN" in always|changes|never) ;; *) echo "REPORT_WHEN must be always, changes or never" >&2; exit 2 ;; esac
 
 STARTED="$(date '+%a %-d %b %Y %H:%M')"
+START_SECONDS="$(date +%s)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/photos-offsite.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 : >"$WORK/sync.log"
 WARNING=""
 COPIES="?"
+# What the run looked at, like CloudBerry's "files scanned" and "data scanned": filled in after a sync that worked.
+SCANNED=""
 
 # healthchecks.io: /start, then success or /fail with the reason, so a missed or failed night emails. Not for dry runs
 # and checks.
@@ -99,6 +102,13 @@ list_changes() {
   ADDED=$(($(wc -l <"$WORK/added"))); UPDATED=$(($(wc -l <"$WORK/updated"))); DELETED=$(($(wc -l <"$WORK/deleted")))
 }
 
+# How long the run has taken so far, e.g. "1h 04m" or "1m 32s".
+took() {
+  local s=$(($(date +%s) - START_SECONDS))
+  if [ "$s" -ge 3600 ]; then printf '%dh %02dm' $((s / 3600)) $((s % 3600 / 60))
+  else printf '%dm %02ds' $((s / 60)) $((s % 60)); fi
+}
+
 # The email report: send_report <succeeded|FAILED> <summary>. Never fails the run: a report that can't be sent is
 # logged (and healthchecks.io still has the summary).
 send_report() {
@@ -111,7 +121,8 @@ send_report() {
   : >"$WORK/all.txt"
   {
     echo "Photos off-site, $MODE run on $(hostname): $1."
-    echo "Started $STARTED, finished $(date '+%H:%M')."
+    echo "Started $STARTED, finished $(date '+%H:%M') ($(took))."
+    [ -z "$SCANNED" ] || echo "Scanned: $SCANNED."
     echo
     echo "$2"
     for section in Added:added Updated:updated Deleted:deleted; do
@@ -278,6 +289,12 @@ if [ "$RC" != 0 ]; then
   fail "rclone exited $RC (see journalctl -u photos-offsite). $SUMMARY. Last errors: $ERRORS"
 fi
 echo "$SUMMARY"
+if [ "$DRY_RUN" = 0 ] && [ "$REPORT_WHEN" != never ] && [ -n "${REPORT_RESEND_API_KEY:-}" ]; then
+  # Everything the filters take from the sources, files and size, for the report (a second listing of the shares, under
+  # a minute; nothing from the bucket). Leaves SCANNED empty if it can't be had: it's only for the email.
+  SCANNED="$(rclone size --json "${COMMON[@]}" "sources:" 2>/dev/null \
+    | jq -r '"\(.count) \(.bytes)"' | awk '{ printf "%d files, %.2f GiB", $1, $2 / 1073741824 }')" || SCANNED=""
+fi
 if [ "$DRY_RUN" = 1 ]; then
   echo "Dry run: nothing changed."
 else
