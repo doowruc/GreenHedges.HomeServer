@@ -205,6 +205,61 @@ public class BackupFileTests
         Assert.Contains("MOT test 9 has more than one defect 1.", error);
     }
 
+    [Fact]
+    public void Reads_expenses_with_their_lines_and_tidies_them()
+    {
+        var backup = Read(Json(Sample(b => b with
+        {
+            Expenses = [new() { Id = 10, VehicleId = 2, Date = new DateOnly(2026, 5, 1), Supplier = " Test   Motors ", InvoiceNumber = " 42 " }],
+            ExpenseLines =
+            [
+                new() { ExpenseId = 10, Sequence = 1, Kind = ExpenseLineKind.Labour, Category = ExpenseCategory.Mot, Description = " MOT  test ", Quantity = 1, Net = 54.85m },
+                new() { ExpenseId = 10, Sequence = 2, Kind = ExpenseLineKind.Part, Category = ExpenseCategory.Repair, Description = "Pads", PartNumber = " ", Quantity = 2, Net = 40m, Vat = 8m }
+            ]
+        })));
+        var expense = Assert.Single(backup.Expenses);
+        Assert.Equal(("Test Motors", (string?)"42"), (expense.Supplier, expense.InvoiceNumber));
+        Assert.Equal([("MOT test", (string?)null), ("Pads", null)], backup.ExpenseLines.Select(l => (l.Description, l.PartNumber)));
+        Assert.Equal(1, backup.Counts.Expenses);
+    }
+
+    [Fact]
+    public void A_backup_without_expenses_still_reads()
+    {
+        var json = Json(Sample());
+        Assert.DoesNotContain("\"expenseLines\": [{", json);
+        var older = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)!;
+        older.Remove("expenses");
+        older.Remove("expenseLines");
+        Assert.Empty(Read(JsonSerializer.Serialize(older)).Expenses);
+    }
+
+    [Fact]
+    public void Rejects_expenses_and_lines_that_dont_link_up_or_arent_amounts()
+    {
+        var error = ReadError(Sample(b => b with
+        {
+            Expenses = [new() { Id = 10, VehicleId = 99, Date = new DateOnly(2026, 5, 1), Supplier = " ", Mileage = -1 },
+                        new() { Id = 11, VehicleId = 2, Date = new DateOnly(2026, 5, 1), Supplier = "Shop", MileageEstimated = true }],
+            ExpenseLines =
+            [
+                new() { ExpenseId = 98, Sequence = 1, Kind = ExpenseLineKind.Fee, Category = ExpenseCategory.Other, Description = "Lost", Quantity = 1, Net = 1 },
+                new() { ExpenseId = 10, Sequence = 1, Kind = (ExpenseLineKind)9, Category = (ExpenseCategory)99, Description = " ", Quantity = 0, Net = 1 },
+                new() { ExpenseId = 10, Sequence = 1, Kind = ExpenseLineKind.Part, Category = ExpenseCategory.Repair, Description = "Again", Quantity = 1, Net = 1 }
+            ]
+        }));
+        Assert.Contains("Expense 10's vehicle (99) isn't in the backup.", error);
+        Assert.Contains("Expense 10's mileage (-1) is negative.", error);
+        Assert.Contains("Expense 10's supplier is missing.", error);
+        Assert.Contains("Expense 11's mileage is estimated but missing.", error);
+        Assert.Contains("An expense line's expense (98) isn't in the backup.", error);
+        Assert.Contains("Expense 10's line 1 kind (9) isn't a kind of line.", error);
+        Assert.Contains("Expense 10's line 1 category (99) isn't an expense category.", error);
+        Assert.Contains("Expense 10's line 1 description is missing.", error);
+        Assert.Contains("Expense 10's line 1 quantity (0) isn't a quantity.", error);
+        Assert.Contains("Expense 10 has more than one line 1.", error);
+    }
+
     private static InsurancePolicyBackup Policy(int ownerId = 1) => new()
     {
         Id = 8, OwnerId = ownerId, StartDate = new DateTime(2026, 11, 5, 14, 32, 0), EndDate = new DateTime(2027, 11, 4, 23, 59, 0),

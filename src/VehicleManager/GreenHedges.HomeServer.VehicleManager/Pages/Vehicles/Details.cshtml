@@ -80,6 +80,7 @@
     {
         (DetailsModel.FuelTab, "bi-fuel-pump", "Fuel", Model.Entries.Count),
         (DetailsModel.ServicesTab, "bi-wrench", "Services", Model.Services.Count),
+        (DetailsModel.ExpensesTab, "bi-receipt", "Expenses", Model.Expenses.Count),
         (DetailsModel.MotTab, "bi-clipboard-check", "MOT", Model.MotTests.Count),
         (DetailsModel.InsuranceTab, "bi-shield-check", "Insurance", Model.InsuranceSpells)
     }.Where(t => t.Item1 != DetailsModel.MotTab || Model.ShowMotTab))
@@ -180,6 +181,54 @@
             </div>
         }
     </div>
+</div>
+<div class="tab-pane @PaneClass(DetailsModel.ExpensesTab)" id="tab-expenses" role="tabpanel">
+    @* Like the other tabs: the period toggle on the left (with expenses to show), Add expense on the right. *@
+    <div class="period-toggle-row d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        @if (Model.Expenses.Count > 0) { <partial name="_PeriodToggle" /> } else { <span></span> }
+        <a asp-page="Expenses/Create" asp-route-vehicleId="@Model.Vehicle.Id" class="btn btn-sm btn-primary"><i class="bi bi-receipt me-1"></i>Add expense</a>
+    </div>
+    <div class="card shadow-sm">
+        <div class="card-header bg-body">
+            <span class="fw-semibold">Expenses
+                @if (Model.Expenses.Count > 0)
+                {
+                    <span class="period-stats" data-period="12m">(@Model.ExpensesLastYear.Count)</span><span class="period-stats" data-period="all">(@Model.Expenses.Count)</span>
+                }
+                else { <text>(0)</text> }
+            </span>
+            @if (Model.Expenses.Count > 0)
+            {
+                <span class="text-muted small ms-2">
+                    <span class="period-stats" data-period="12m">@Model.ExpensesLastYear.Sum(x => x.Total).ToString("C") in the last 12 months</span><span class="period-stats" data-period="all">@Model.Expenses.Sum(x => x.Total).ToString("C") in all</span>,
+                    besides fuel and insurance.
+                </span>
+            }
+        </div>
+        @if (Model.Expenses.Count == 0)
+        {
+            <div class="card-body text-muted">No expenses recorded yet: repairs, parts, tyres, MOTs, tax, parking and the like.</div>
+        }
+        else
+        {
+            // Both tables size their columns from all the expenses, so they line up whichever is shown.
+            var expenseViewData = new ViewDataDictionary(ViewData) { ["SizeColumnsFrom"] = Model.Expenses };
+            <div class="period-stats" data-period="12m">
+                @if (Model.ExpensesLastYear.Count == 0)
+                {
+                    <div class="card-body text-muted">No expenses in the last 12 months.</div>
+                }
+                else
+                {
+                    <div class="card-body py-2"><partial name="_ExpenseTable" model="Model.ExpensesLastYear" view-data="expenseViewData" /></div>
+                }
+            </div>
+            <div class="period-stats" data-period="all">
+                <div class="card-body py-2"><partial name="_ExpenseTable" model="Model.Expenses" view-data="expenseViewData" /></div>
+            </div>
+        }
+    </div>
+    <partial name="_ExpenseDetails" model="Model.Expenses" />
 </div>
 <div class="tab-pane @PaneClass(DetailsModel.InsuranceTab)" id="tab-insurance" role="tabpanel">
     @* Like the other tabs: the tab's action on the right. Policies belong to owners and are managed on the Insurance page;
@@ -287,11 +336,11 @@
 </div>
 
 @section Styles {
-    @if (Model.Entries.Count > 0 || Model.Services.Count > 0 || Model.Policies.Count > 0) { <partial name="_DataTableStyles" /> }
+    @if (Model.Entries.Count > 0 || Model.Services.Count > 0 || Model.Expenses.Count > 0 || Model.Policies.Count > 0) { <partial name="_DataTableStyles" /> }
 }
 
 @section Scripts {
-    @if (Model.Entries.Count > 0 || Model.Services.Count > 0 || Model.Policies.Count > 0) { <partial name="_DataTableScripts" /> }
+    @if (Model.Entries.Count > 0 || Model.Services.Count > 0 || Model.Expenses.Count > 0 || Model.Policies.Count > 0) { <partial name="_DataTableScripts" /> }
     <script>
         document.getElementById('vehicle-switcher')?.addEventListener('change', e => location.href = e.target.value);
         document.querySelectorAll('[data-bs-toggle="tab"]').forEach(tab => tab.addEventListener('shown.bs.tab', () => {

@@ -238,6 +238,18 @@ service interval (e.g. serviced 01/10/2026 at 45,000 miles, every 12 months or 1
 or at 55,000 miles). An interval that isn't set leaves that due value alone. Adding an older service, or deleting
 one, doesn't change them; editing the latest one's date or mileage works them out again.
 
+**Expenses** (per vehicle, on its page) – what's spent on it besides fuel and insurance, one invoice or receipt at a
+time: date, supplier or garage (suggested from those used before, including service garages), optional invoice number,
+mileage (optional, as invoices often leave it out, with the same **Estimate** button as services) and notes. Each has
+one or more **lines**, in the invoice's order: kind (labour, part or fee), category (MOT, servicing, repair, tyres,
+tax, parking & tolls, breakdown cover, cleaning or other), description, optional part number, quantity, net amount
+and VAT. The net amount is the line's total before VAT, as printed (not a unit price), and the VAT is as printed too
+(it's rounded line by line, and an MOT has none); **20%** fills it in from the net amount. The form shows the
+running net, VAT and total, to check against the invoice. So a garage bill for an MOT and new brakes is one expense
+with an MOT labour line, a repair labour line and a part line per part; a parking ticket is one fee line. The
+Expenses tab lists them (sortable and searchable, with the last 12 months / all time switch and their total), and
+each one's description opens all its lines. Insurance isn't a category: premiums are on the policies.
+
 **Insurance** (**Insurance** in the navigation bar) – policies belong to an owner (the policyholder), with the
 vehicles they cover recorded against them. Each policy has its start and end (date and time, as on the schedule: UK
 policies switch over at a set minute, e.g. 00:00 to 23:59 a year later), insurer, policy number, cover (comprehensive;
@@ -294,7 +306,7 @@ Merging a fuel brand moves its stations to the other brand, combining any with t
 **Dashboard** – a **Coming up** list of anything due within 30 days (or overdue), then one card per
 vehicle with its due dates, 12-month MPG, spend, odometer and last fill-up.
 **Vehicle page** – due dates (coloured by how soon they are), then tabs: **Fuel** (last-12-months / all-time stats, an MPG and fuel-price chart, and the full log),
-**Services** (the service history), **MOT** (with the DVSA set up) and **Insurance** (the policies that covered it, its cost chart, and its values, to edit or delete).
+**Services** (the service history), **Expenses**, **MOT** (with the DVSA set up) and **Insurance** (the policies that covered it, its cost chart, and its values, to edit or delete).
 The address bar follows the tab (`?tab=insurance`), so a refresh stays on it.
 **Fuel Log page** (`/FuelLog`) – all fill-ups, filterable by vehicle and year.
 **On a phone** – in Safari, **Share → Add to Home Screen** gives a "Vehicles" icon (the car from the menu bar)
@@ -367,7 +379,7 @@ updated spreadsheet to pick up just the new rows.
 
 Under **Manage**:
 
-- **Backup** downloads all your data (owners, vehicles with their due dates, fuel brands, stations, fill-ups, services, insurance policies and MOT tests) as a
+- **Backup** downloads all your data (owners, vehicles with their due dates, fuel brands, stations, fill-ups, services, expenses, insurance policies and MOT tests) as a
   compressed JSON file, `vehicle-manager-backup-<date>.json.gz`. Other users' data isn't included.
 - **Restore** replaces **all** your data with a backup's. It accepts the `.json.gz` file or the plain
   `.json` inside it. The file is checked before anything is changed, and the restore runs in one
@@ -437,8 +449,8 @@ RESTORE FILELISTONLY FROM DISK = '/var/opt/mssql/backups/restored.bak';
 
 ```
 src/VehicleManager/GreenHedges.HomeServer.VehicleManager/
-  Models/        EF Core entities: Owner, Vehicle, FuelEntry, FuelEntryStop, FuelBrand, FuelStation, ServiceRecord, UserSettings, SentReminder,
-                 MotTest + MotDefect
+  Models/        EF Core entities: Owner, Vehicle, FuelEntry, FuelEntryStop, FuelBrand, FuelStation, ServiceRecord, Expense + ExpenseLine, UserSettings,
+                 SentReminder, MotTest + MotDefect
   ViewModels/    View (output) and input models used by the pages, with the calculated figures
   Data/          AppDbContext (EF Core + SQL Server), Migrations/
   Services/      FuelStatsService, FuelImportService (reads .xlsx via ClosedXML), FuelStops, BackupFile + BackupService,
@@ -446,7 +458,7 @@ src/VehicleManager/GreenHedges.HomeServer.VehicleManager/
                  MotHistoryClient (MOT and tax dates from the DVLA and DVSA), MotTests (stored MOT history),
                  Telemetry (OpenTelemetry setup)
   Monitoring/    AppHealth + VehicleManagerAlertMonitor: database probes, scheduled jobs' runs, alerts and the heartbeat
-  Pages/         Dashboard, Owners/*, Vehicles/* (and each vehicle's Services/*), FuelLog/* (log + fill-up pages), Import/*, Backup/* (backup + restore), Settings/*, FuelBrands/* (and each brand's Stations/*),
+  Pages/         Dashboard, Owners/*, Vehicles/* (and each vehicle's Services/* and Expenses/*), FuelLog/* (log + fill-up pages), Import/*, Backup/* (backup + restore), Settings/*, FuelBrands/* (and each brand's Stations/*),
                  Account/* (sign in/out)
 tests/VehicleManager/GreenHedges.HomeServer.VehicleManager.Tests/
   Unit/, Data/, Pages/   unit, database and in-memory page tests; Infrastructure/ holds the helpers

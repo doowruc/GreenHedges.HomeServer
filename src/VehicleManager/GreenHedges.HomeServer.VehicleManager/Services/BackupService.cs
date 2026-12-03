@@ -10,7 +10,7 @@ public class BackupService(AppDbContext db)
 {
     public async Task<BackupCounts> CountAsync() => new(
         await db.Owners.CountAsync(), await db.Vehicles.CountAsync(), await db.FuelBrands.CountAsync(),
-        await db.FuelStations.CountAsync(), await db.FuelEntries.CountAsync(), await db.ServiceRecords.CountAsync());
+        await db.FuelStations.CountAsync(), await db.FuelEntries.CountAsync(), await db.ServiceRecords.CountAsync(), await db.Expenses.CountAsync());
 
     public async Task<BackupFile> CreateAsync() => new()
     {
@@ -57,6 +57,18 @@ public class BackupService(AppDbContext db)
         {
             Id = s.Id, VehicleId = s.VehicleId, Date = s.Date, Mileage = s.Mileage, Garage = s.Garage, GarageLocation = s.GarageLocation, UnderPreviousOwner = s.UnderPreviousOwner, MileageEstimated = s.MileageEstimated,
             AddedDate = s.AddedDate, AddedBy = s.AddedBy, ModifiedDate = s.ModifiedDate, ModifiedBy = s.ModifiedBy
+        }).ToListAsync(),
+        Expenses = await db.Expenses.OrderBy(x => x.Id).Select(x => new ExpenseBackup
+        {
+            Id = x.Id, VehicleId = x.VehicleId, Date = x.Date, Supplier = x.Supplier, InvoiceNumber = x.InvoiceNumber,
+            Mileage = x.Mileage, MileageEstimated = x.MileageEstimated, Notes = x.Notes,
+            AddedDate = x.AddedDate, AddedBy = x.AddedBy, ModifiedDate = x.ModifiedDate, ModifiedBy = x.ModifiedBy
+        }).ToListAsync(),
+        ExpenseLines = await db.ExpenseLines.OrderBy(l => l.ExpenseId).ThenBy(l => l.Sequence).Select(l => new ExpenseLineBackup
+        {
+            ExpenseId = l.ExpenseId, Sequence = l.Sequence, Kind = l.Kind, Category = l.Category, Description = l.Description,
+            PartNumber = l.PartNumber, Quantity = l.Quantity, Net = l.Net, Vat = l.Vat,
+            AddedDate = l.AddedDate, AddedBy = l.AddedBy, ModifiedDate = l.ModifiedDate, ModifiedBy = l.ModifiedBy
         }).ToListAsync(),
         VehicleValuations = await db.VehicleValuations.OrderBy(v => v.Id).Select(v => new VehicleValuationBackup
         {
@@ -116,7 +128,7 @@ public class BackupService(AppDbContext db)
 
             // The query filters limit these to the current user's rows. Stops go first, as they
             // stop their stations being deleted, and fill-ups before their vehicles. Sent reminders and
-            // MOT tests (with their defects), values and insurance policy vehicles go with their vehicles (FK cascade), so restored due dates are reminded about afresh.
+            // MOT tests (with their defects), expenses (with their lines), values and insurance policy vehicles go with their vehicles (FK cascade), so restored due dates are reminded about afresh.
             await db.FuelEntryStops.ExecuteDeleteAsync();
             await db.FuelEntries.ExecuteDeleteAsync();
             await db.ServiceRecords.ExecuteDeleteAsync();
@@ -164,6 +176,19 @@ public class BackupService(AppDbContext db)
             {
                 Date = s.Date, Mileage = s.Mileage, Garage = s.Garage, GarageLocation = s.GarageLocation, UnderPreviousOwner = s.UnderPreviousOwner,
                 MileageEstimated = s.MileageEstimated
+            }));
+        var expenses = backup.Expenses.ToDictionary(x => x.Id, x => Audited(x, new Expense
+        {
+            Date = x.Date, Supplier = x.Supplier, InvoiceNumber = x.InvoiceNumber, Mileage = x.Mileage,
+            MileageEstimated = x.MileageEstimated, Notes = x.Notes
+        }));
+        foreach (var x in backup.Expenses)
+            vehicles[x.VehicleId].Expenses.Add(expenses[x.Id]);
+        foreach (var l in backup.ExpenseLines)
+            expenses[l.ExpenseId].Lines.Add(Audited(l, new ExpenseLine
+            {
+                Sequence = l.Sequence, Kind = l.Kind, Category = l.Category, Description = l.Description, PartNumber = l.PartNumber,
+                Quantity = l.Quantity, Net = l.Net, Vat = l.Vat
             }));
         foreach (var v in backup.VehicleValuations)
             vehicles[v.VehicleId].Valuations.Add(Audited(v, new VehicleValuation

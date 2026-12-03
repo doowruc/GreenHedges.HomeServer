@@ -1,0 +1,61 @@
+@model IEnumerable<ExpenseView>
+@{
+    // Rows repeated invisibly in the footer so the columns don't resize as rows come and go (paging, searching),
+    // as in _ServiceTable: the widest figures, and one per distinct supplier and summary (letters' widths vary).
+    // A page with several of these tables (the period toggle's) passes all their expenses in "SizeColumnsFrom" so they match.
+    var expenses = Model.ToList();
+    var sizeFrom = (ViewData["SizeColumnsFrom"] as IEnumerable<ExpenseView> ?? expenses).ToList();
+    var widest = sizeFrom.Count == 0 ? [] : sizeFrom.DistinctBy(x => (x.Supplier, Summary(x), x.CategoryNames, x.MileageEstimated))
+        .Append(sizeFrom.MaxBy(x => x.Total.ToString("C").Length + (x.Mileage?.ToString("N0").Length ?? 0))!)
+        .Distinct().ToList();
+
+    // The first line's description, and how many more there are.
+    static string Summary(ExpenseView x) => x.Lines.Count switch
+    {
+        0 => "",
+        1 => x.Lines[0].Description,
+        var n => $"{x.Lines[0].Description} + {n - 1} more"
+    };
+
+    // Like the fuel log, rows stay on one line; on a phone the table scrolls sideways within its card.
+    async Task Row(ExpenseView x)
+    {
+        <tr>
+            <td data-order="@x.Date.ToString("yyyy-MM-dd")">@x.Date.ToString("dd/MM/yyyy")</td>
+            <td>@x.Supplier</td>
+            <td>
+                <a href="#" class="link-body-emphasis" data-bs-toggle="modal" data-bs-target="#expense-@x.Id" title="See every line">@Summary(x)</a>
+            </td>
+            <td>@foreach (var c in x.Categories) { <span class="badge text-bg-secondary me-1">@ExpenseView.CategoryName(c)</span> }</td>
+            <td class="text-end" data-order="@(x.Mileage ?? -1)">@if (x.MileageEstimated) { <span class="text-muted" title="Not on the invoice: estimated from the readings either side">~</span> }@x.Mileage?.ToString("N0")</td>
+            <td class="text-end" data-order="@x.Net">@x.Net.ToString("C")</td>
+            <td class="text-end" data-order="@x.Vat">@x.Vat.ToString("C")</td>
+            <td class="text-end fw-semibold" data-order="@x.Total">@x.Total.ToString("C")</td>
+            <td class="text-end">
+                <a asp-page="/Vehicles/Expenses/Edit" asp-route-vehicleId="@x.VehicleId" asp-route-id="@x.Id" class="btn btn-sm btn-link p-0 me-2" title="Edit"><i class="bi bi-pencil"></i></a>
+                <a asp-page="/Vehicles/Expenses/Delete" asp-route-vehicleId="@x.VehicleId" asp-route-id="@x.Id" class="btn btn-sm btn-link p-0 text-danger" title="Delete"><i class="bi bi-trash"></i></a>
+            </td>
+        </tr>
+    }
+}
+@* A DataTable when the page includes _DataTableStyles and _DataTableScripts. Each row's description opens its lines
+   (_ExpenseDetails, rendered once on the page). *@
+<div class="data-table dt-pending" data-noun="expenses">
+<div class="table-responsive">
+<table class="table table-sm table-hover table-data align-middle mb-0">
+    <thead class="table-head">
+        <tr>
+            <th>Date</th><th>Supplier</th><th class="w-100">Description</th><th>Category</th><th class="text-end">Mileage</th>
+            <th class="text-end">Net</th><th class="text-end">VAT</th><th class="text-end">Total</th><th data-orderable="false" data-searchable="false"></th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var x in expenses) { await Row(x); }
+    </tbody>
+    @* Invisible and zero height (site.css), but they set the column widths. *@
+    <tfoot class="column-sizer" aria-hidden="true">
+    @foreach (var x in widest) { await Row(x); }
+    </tfoot>
+</table>
+</div>
+</div>
