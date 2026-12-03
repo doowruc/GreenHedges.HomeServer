@@ -67,3 +67,12 @@
 /* A collapsible section's chevron points down while it's open (e.g. Previous vehicles). */
 .section-toggle .bi-chevron-right { display: inline-block; transition: transform .15s; }
 .section-toggle:not(.collapsed) .bi-chevron-right { transform: rotate(90deg); }
+
+/* The expense form's lines: wide enough to type in, scrolling sideways on a phone (table-responsive). */
+.expense-lines-table .line-kind { min-width: 6.5rem; }
+.expense-lines-table .line-category { min-width: 10rem; }
+.expense-lines-table .line-description { min-width: 14rem; }
+.expense-lines-table .line-part { min-width: 8rem; }
+.expense-lines-table .line-quantity { min-width: 4.5rem; }
+.expense-lines-table .line-net { min-width: 6.5rem; }
+.expense-lines-table .line-vat { min-width: 5.5rem; }

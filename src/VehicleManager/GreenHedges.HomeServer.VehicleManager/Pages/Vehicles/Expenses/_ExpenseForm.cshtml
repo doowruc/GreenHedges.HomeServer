@@ -1,0 +1,186 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model ExpenseInput
+@{
+    var kinds = Enum.GetValues<ExpenseLineKind>().Select(k => new SelectListItem(k.ToString(), k.ToString())).ToList();
+    var categories = Enum.GetValues<ExpenseCategory>().Select(c => new SelectListItem(ExpenseView.CategoryName(c), c.ToString())).ToList();
+}
+<input type="hidden" asp-for="RowVersion" />
+<div class="row g-3" id="expense-fields" data-suppliers="@ViewData["Suppliers"]">
+    <div class="col-6 col-md-3">
+        <label asp-for="Date" class="form-label"></label>
+        <input asp-for="Date" class="form-control" />
+        <span asp-validation-for="Date" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Mileage" class="form-label"></label>
+        <div class="input-group">
+            <input asp-for="Mileage" class="form-control" inputmode="numeric" placeholder="Optional" />
+            <button type="button" class="btn btn-outline-secondary" id="estimate-mileage" disabled
+                    title="Estimate the mileage on the date from the fill-ups, MOTs and services either side of it">Estimate</button>
+        </div>
+        <span asp-validation-for="Mileage" class="text-danger small"></span>
+    </div>
+    @* Says what the Estimate button went by: beside the mileage, or below it on a phone. *@
+    <div class="col-md-6 align-self-end" id="mileage-estimate-basis" aria-live="polite"><div class="form-text mt-0"></div></div>
+    <div class="col-md-6">
+        <label asp-for="Supplier" class="form-label"></label>
+        <input asp-for="Supplier" class="form-control" autocomplete="off" />
+        <span asp-validation-for="Supplier" class="text-danger small"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="InvoiceNumber" class="form-label"></label>
+        <input asp-for="InvoiceNumber" class="form-control" autocomplete="off" placeholder="Optional" />
+        <span asp-validation-for="InvoiceNumber" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="MileageEstimated" class="form-check-input" />
+            <label asp-for="MileageEstimated" class="form-check-label"></label>
+            <div class="form-text mt-0">Ticked for you by Estimate: for an invoice without the mileage on it.</div>
+        </div>
+    </div>
+
+    @* One row per line of the invoice, in its order. Net is the line's total before VAT, as printed (not a unit price). *@
+    <div class="col-12">
+        <div class="form-label mb-1">Lines</div>
+        <div class="table-responsive">
+            <table class="table table-sm align-top mb-1 expense-lines-table" id="expense-lines">
+                <thead class="table-head">
+                    <tr>
+                        <th>Kind</th><th>Category</th><th class="w-100">Description</th><th>Part number</th>
+                        <th class="text-end">Qty</th><th class="text-end">Net (£)</th><th class="text-end">VAT (£)</th><th class="text-end">Total</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @for (var i = 0; i < Model.Lines.Count; i++)
+                {
+                    <tr class="expense-line">
+                        <td><select asp-for="Lines[i].Kind" asp-items="kinds" class="form-select form-select-sm line-kind" aria-label="Kind"></select></td>
+                        <td><select asp-for="Lines[i].Category" asp-items="categories" class="form-select form-select-sm line-category" aria-label="Category"></select></td>
+                        <td>
+                            <input asp-for="Lines[i].Description" class="form-control form-control-sm line-description" aria-label="Description" />
+                            <span asp-validation-for="Lines[i].Description" class="text-danger small"></span>
+                        </td>
+                        <td>
+                            <input asp-for="Lines[i].PartNumber" class="form-control form-control-sm line-part" aria-label="Part number" />
+                            <span asp-validation-for="Lines[i].PartNumber" class="text-danger small"></span>
+                        </td>
+                        <td>
+                            <input asp-for="Lines[i].Quantity" asp-format="{0:0.##}" class="form-control form-control-sm text-end line-quantity" inputmode="decimal" aria-label="Quantity" />
+                            <span asp-validation-for="Lines[i].Quantity" class="text-danger small"></span>
+                        </td>
+                        <td>
+                            <input asp-for="Lines[i].Net" class="form-control form-control-sm text-end line-net" inputmode="decimal" aria-label="Net" />
+                            <span asp-validation-for="Lines[i].Net" class="text-danger small"></span>
+                        </td>
+                        <td>
+                            <div class="input-group input-group-sm flex-nowrap">
+                                <input asp-for="Lines[i].Vat" class="form-control text-end line-vat" inputmode="decimal" aria-label="VAT" placeholder="0.00" />
+                                <button type="button" class="btn btn-outline-secondary line-vat-20" title="VAT at 20% of the net amount">20%</button>
+                            </div>
+                            <span asp-validation-for="Lines[i].Vat" class="text-danger small"></span>
+                        </td>
+                        <td class="text-end text-nowrap pt-2 line-total"></td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-danger remove-line@(Model.Lines.Count == 1 ? " invisible" : "")" title="Remove this line"><i class="bi bi-x-lg"></i></button>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-link px-0" id="add-line"><i class="bi bi-plus-lg me-1"></i>Add line</button>
+            <div class="small" id="expense-totals" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="Notes" class="form-label"></label>
+        <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
+        <span asp-validation-for="Notes" class="text-danger small"></span>
+    </div>
+</div>
+
+<script src="~/js/typeahead.js" asp-append-version="true"></script>
+<script src="~/js/mileage-estimate.js" asp-append-version="true"></script>
+<script>
+    (() => {
+        const $ = id => document.getElementById(id);
+        const fields = $('expense-fields');
+        const suppliers = JSON.parse(fields.dataset.suppliers || '[]');
+        typeahead(fields, '#Expense_Supplier', () => suppliers);
+        mileageEstimate({
+            date: $('Expense_Date'), mileage: $('Expense_Mileage'), button: $('estimate-mileage'),
+            basis: $('mileage-estimate-basis'), estimated: $('Expense_MileageEstimated')
+        });
+
+        // Each line's total, and the invoice's net, VAT and total, as the amounts are typed.
+        const lines = $('expense-lines').tBodies[0];
+        const money = v => v.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+        const amount = input => { const v = parseFloat(input.value); return isNaN(v) ? 0 : v; };
+        function update() {
+            let net = 0, vat = 0;
+            lines.querySelectorAll('.expense-line').forEach(row => {
+                const n = amount(row.querySelector('.line-net')), v = amount(row.querySelector('.line-vat'));
+                row.querySelector('.line-total').textContent = row.querySelector('.line-net').value ? money(n + v) : '';
+                net += n; vat += v;
+            });
+            $('expense-totals').innerHTML = `Net <strong>${money(net)}</strong> · VAT <strong>${money(vat)}</strong> · Total <strong>${money(net + vat)}</strong>`;
+        }
+        lines.addEventListener('input', update);
+        update();
+
+        // Field names are renumbered after adding or removing a line, so they stay Expense.Lines[0], [1], ... and
+        // model binding sees every line.
+        function renumber() {
+            const rows = lines.querySelectorAll('.expense-line');
+            rows.forEach((row, i) => {
+                row.querySelectorAll('[name], [id], [for], [data-valmsg-for]').forEach(el => {
+                    for (const attr of ['name', 'id', 'for', 'data-valmsg-for']) {
+                        const value = el.getAttribute(attr);
+                        if (value) el.setAttribute(attr, value.replace(/Lines\[\d+\]/, `Lines[${i}]`).replace(/Lines_\d+__/, `Lines_${i}__`));
+                    }
+                });
+                row.querySelector('.remove-line').classList.toggle('invisible', rows.length === 1);
+            });
+            // Let client-side validation see the new fields (the validation scripts load after this).
+            const jq = window.jQuery;
+            if (jq?.validator?.unobtrusive) {
+                const form = lines.closest('form');
+                jq(form).removeData('validator').removeData('unobtrusiveValidation');
+                jq.validator.unobtrusive.parse(form);
+            }
+            update();
+        }
+        // A new line starts with the kind and category of the one above, and a quantity of 1.
+        $('add-line').addEventListener('click', () => {
+            const rows = lines.querySelectorAll('.expense-line');
+            const last = rows[rows.length - 1], copy = last.cloneNode(true);
+            copy.querySelectorAll('input').forEach(i => { i.value = i.defaultValue = ''; i.classList.remove('input-validation-error'); });
+            copy.querySelector('.line-quantity').value = '1';
+            copy.querySelector('.line-kind').value = last.querySelector('.line-kind').value;
+            copy.querySelector('.line-category').value = last.querySelector('.line-category').value;
+            copy.querySelectorAll('[data-valmsg-for]').forEach(s => { s.textContent = ''; s.className = 'text-danger small field-validation-valid'; });
+            last.after(copy);
+            renumber();
+            copy.querySelector('.line-description').focus();
+        });
+        lines.addEventListener('click', e => {
+            const remove = e.target.closest('.remove-line');
+            if (remove) {
+                remove.closest('.expense-line').remove();
+                renumber();
+                return;
+            }
+            // 20%: VAT at the standard rate on the line's net amount, to the penny (it can be overwritten).
+            const vat20 = e.target.closest('.line-vat-20');
+            if (vat20) {
+                const row = vat20.closest('.expense-line');
+                const net = parseFloat(row.querySelector('.line-net').value);
+                if (!isNaN(net)) row.querySelector('.line-vat').value = (Math.round(net * 20) / 100).toFixed(2);
+                update();
+            }
+        });
+    })();
+</script>

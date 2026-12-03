@@ -72,7 +72,7 @@ so test pages through the in-memory host rather than relying on the browser.
 
 ```
 GreenHedges.HomeServer.VehicleManager/
-  Models/      EF Core entities: Owner, Vehicle (+ DisposalMethod), FuelEntry, FuelEntryStop, FuelBrand, FuelStation, ServiceRecord, InsurancePolicy (+ InsuranceCover,
+  Models/      EF Core entities: Owner, Vehicle (+ DisposalMethod), FuelEntry, FuelEntryStop, FuelBrand, FuelStation, ServiceRecord, Expense (+ ExpenseLine, ExpenseLineKind, ExpenseCategory), InsurancePolicy (+ InsuranceCover,
                InsurancePolicyVehicle, InsurancePolicyDriver), Claim (+ ClaimType, ClaimFault),
                VehicleValuation (+ ValuationType, ValuationGrade, ValuationSource), UserSettings (storage only),
                SentReminder (+ DueDateKind), MotTest (+ MotDefect), IFuelPlace
@@ -83,12 +83,12 @@ GreenHedges.HomeServer.VehicleManager/
                BackupFile (backup JSON format: read/validate/write) + BackupService (create, restore, record),
                Reminders (when to remind; pure) + ReminderEmailer + ScheduledReminders (Coravel, each morning),
                MileageTrend (recent miles per day from fill-up and MOT odometer readings, for service-by-mileage estimates),
-               MileageEstimate (+ MileageReading: a vehicle's mileage on a date, for the service form's Estimate button), ServiceSchedule (next service from intervals),
+               MileageEstimate (+ MileageReading: a vehicle's mileage on a date, for the service and expense forms' Estimate button), ServiceSchedule (next service from intervals),
                VehicleLookup (MOT/tax dates) over DvlaClient (DVLA Vehicle Enquiry) and MotHistoryClient (DVSA MOT History),
                MotTests (keeps stored MOT tests in step with the DVSA), InsuranceCosts (vehicles' shares of policies, cost chart), Telemetry (OpenTelemetry setup, ActivitySource)
-  Pages/       Index (dashboard, with a "Coming up" due-dates list), Owners/* (+ Claims/* per owner), Vehicles/* (+ Services/* per vehicle), Insurance/* (+ Vehicles/* per policy), FuelLog/* (log + fill-up pages), Import/*, Backup/* (Index, Restore), Settings/* (user menu), FuelBrands/* (+ Stations/* per brand),
+  Pages/       Index (dashboard, with a "Coming up" due-dates list), Owners/* (+ Claims/* per owner), Vehicles/* (+ Services/* and Expenses/* per vehicle), Insurance/* (+ Vehicles/* per policy), FuelLog/* (log + fill-up pages), Import/*, Backup/* (Index, Restore), Settings/* (user menu), FuelBrands/* (+ Stations/* per brand),
                Account/* (Login, Logout, SignedOut), Shared/ (layout + partials)
-  wwwroot/     css/site.css, js/color-mode.js, js/period-toggle.js, js/data-table.js (DataTables setup), js/typeahead.js (dropdown suggestions),
+  wwwroot/     css/site.css, js/color-mode.js, js/period-toggle.js, js/data-table.js (DataTables setup), js/typeahead.js (dropdown suggestions), js/mileage-estimate.js (the service and expense forms' Estimate button),
                js/price-chart.js (station price charts), js/mileage-chart.js (mileage over time: vehicle Services and MOT tabs),
                js/premium-chart.js (insurance cost per vehicle over time, actual or per year: Insurance page, vehicle Insurance tab),
                js/spend-chart.js (dashboard fuel spending charts), favicon.svg/.ico + icons/ + site.webmanifest (made by
@@ -173,8 +173,8 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
   and removes Coravel's hosted service (so reminders don't run).
 
 **Service history**
-- The vehicle page (`Vehicles/Details`) has Fuel, Services, MOT and Insurance tabs (Bootstrap `nav-tabs`). The active one is rendered
-  server-side from `?tab=fuel|services|mot|insurance` (no flicker); the tab links carry it and a script keeps the address bar on the
+- The vehicle page (`Vehicles/Details`) has Fuel, Services, Expenses, MOT and Insurance tabs (Bootstrap `nav-tabs`). The active one is rendered
+  server-side from `?tab=fuel|services|expenses|mot|insurance` (no flicker); the tab links carry it and a script keeps the address bar on the
   selected tab. Service pages redirect and cancel back with `tab=services` (`DetailsModel.ServicesTab`). The vehicle
   switcher's options carry the tab too (rendered server-side, updated by the same script), so switching vehicle keeps it.
 - `ServiceRecord` (date, mileage, garage, optional location, `UnderPreviousOwner` (done before the vehicle was the user's;
@@ -194,6 +194,25 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
 - `_ServiceTable`'s Notes column holds the badges: red "N months late"/"N miles over" when a service came after the
   interval following the one before it (`ServiceSchedule.SetDue` sets `ServiceRecordView.DueDate`/`DueMileage` from the
   vehicle's current interval; the first service is never late), and "Previous owner".
+
+**Expenses** (a vehicle's, on its Expenses tab)
+- `Expense` (date, `Supplier`, optional `InvoiceNumber`, optional `Mileage` + `MileageEstimated`, `Notes`; filter and
+  cascade through its vehicle) holds one invoice or receipt; its `ExpenseLine`s (ordered by `Sequence`, unique per
+  expense; filter through the expense, cascade with it) are its lines: `Kind` (`ExpenseLineKind`: Labour, Part, Fee),
+  `Category` (`ExpenseCategory`; names from `ExpenseView.CategoryName`), `Description`, optional `PartNumber`,
+  `Quantity`, `Net` (the line's total before VAT, as printed, not a unit price) and `Vat` (as printed; VAT is rounded
+  per line and some lines have none). Totals are worked out from the lines (`ExpenseView.Net`/`Vat`/`Total`), never
+  stored. No Insurance category: premiums are on the policies, and a running-costs total would count them twice.
+  Both tables are in the backup (`Expenses`, `ExpenseLines`); backups from before them still restore.
+- Pages at `/Vehicles/{vehicleId}/Expenses/...` (`Pages/Vehicles/Expenses`, base `ExpensePageModel`, which 404s an
+  expense not under the vehicle in the URL; pass `vehicleId`; redirect and cancel back with `tab=expenses`). An
+  expense can't be after the vehicle's disposal. `ExpenseInput.ApplyTo` updates lines in place by position, adds
+  and removes the rest; Edit loads the expense with its lines and marks it modified, so a change to the lines alone
+  still gets the RowVersion check.
+- `_ExpenseForm`'s lines are table rows renumbered by its script after adding or removing one (as `_FuelForm`'s
+  stops), so they bind as `Expense.Lines[0]`, `[1]`, …; a new line copies the kind and category of the one above.
+  The tab's table is `_ExpenseTable` (a DataTable like `_ServiceTable`); each row's description opens its lines in a
+  dialog from `_ExpenseDetails`, rendered once on the page.
 
 **Insurance policies** (`/Insurance`, a top-level nav link)
 - `InsurancePolicy` belongs to an `Owner` (the policyholder; FK `Restrict`, so an owner with policies can't be

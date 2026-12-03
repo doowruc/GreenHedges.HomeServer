@@ -1,0 +1,15 @@
+@page "/Vehicles/{vehicleId:int}/Expenses/Delete/{id:int}"
+@model GreenHedges.HomeServer.VehicleManager.Pages.Vehicles.Expenses.DeleteModel
+@{ ViewData["Title"] = "Delete expense"; }
+
+<h1 class="h3 mb-3">Delete expense</h1>
+<div class="card shadow-sm border-danger"><div class="card-body">
+    <p>Delete the expense for <strong>@Model.VehicleName</strong> on <strong>@Model.Expense.Date.ToString("dd/MM/yyyy")</strong>
+       from @(Model.Expense.Supplier)@(Model.Expense.InvoiceNumber is { } number ? $" (invoice {number})" : ""),
+       <strong>@Model.Expense.Total.ToString("C")</strong> (@Model.Expense.CategoryNames)?</p>
+    <p class="text-muted small">Its @Model.Expense.Lines.Count line@(Model.Expense.Lines.Count == 1 ? "" : "s") will be deleted too.</p>
+    <form method="post">
+        <button type="submit" class="btn btn-danger">Delete</button>
+        <a asp-page="/Vehicles/Details" asp-route-id="@Model.VehicleId" asp-route-tab="@DetailsModel.ExpensesTab" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+</div></div>

@@ -53,6 +53,8 @@ public static class TestDatabase
         await db.SentReminders.IgnoreQueryFilters().Where(r => r.Vehicle!.UserId == userId).ExecuteDeleteAsync();
         await db.MotDefects.IgnoreQueryFilters().Where(d => d.MotTest!.Vehicle!.UserId == userId).ExecuteDeleteAsync();
         await db.MotTests.IgnoreQueryFilters().Where(t => t.Vehicle!.UserId == userId).ExecuteDeleteAsync();
+        await db.ExpenseLines.IgnoreQueryFilters().Where(l => l.Expense!.Vehicle!.UserId == userId).ExecuteDeleteAsync();
+        await db.Expenses.IgnoreQueryFilters().Where(x => x.Vehicle!.UserId == userId).ExecuteDeleteAsync();
         await db.ServiceRecords.IgnoreQueryFilters().Where(s => s.Vehicle!.UserId == userId).ExecuteDeleteAsync();
         await db.FuelEntries.IgnoreQueryFilters().Where(f => f.Vehicle!.UserId == userId).ExecuteDeleteAsync();
         await db.Claims.IgnoreQueryFilters().Where(c => c.Owner!.UserId == userId).ExecuteDeleteAsync();

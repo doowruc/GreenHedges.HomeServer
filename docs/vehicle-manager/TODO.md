@@ -110,10 +110,18 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
       owner (ticked automatically for dates before the purchase date). A service interval (months and/or miles) on the
       vehicle sets the next service's due date and mileage when its latest service is added. The history is a
       DataTable with red badges for services later than the interval after the one before.
-- [ ] **Running costs other than fuel.** One `Expense` table (category, date, cost, odometer, notes, optional
-      attachments) for servicing, tyres, repairs, insurance, tax, parking and tolls. This makes pence per mile a true
-      total cost of ownership rather than fuel only. Add it to the backup.
-  - [ ] Start with a cost on each service record, now that there's a service history.
+- [ ] **Running costs other than fuel.** One `Expense` table for servicing, tyres, repairs, tax, parking and tolls.
+      This makes pence per mile a true total cost of ownership rather than fuel only.
+  - [x] **Expenses** (2026-12-03): an `Expense` per invoice or receipt (date, supplier, invoice number, optional
+        mileage with Estimate, notes) with `ExpenseLine`s (kind: labour, part or fee; category; description; part
+        number; quantity; net and VAT as printed), on the vehicle's Expenses tab, in the backup. Insurance isn't a
+        category (premiums are on the policies). A service's cost is an expense with Servicing lines, rather than a
+        cost on the service record.
+  - [ ] Link an expense to its service record or MOT test, so the service history and MOT tab show what each cost.
+  - [ ] Keep the invoice's PDF with the expense (with the PDF uploads below).
+  - [ ] Expenses in the dashboard's spending charts, next to fuel, with a breakdown by category.
+  - [ ] Pence per mile and cost per year as the total cost of ownership: fuel, expenses and the insurance share.
+  - [ ] Expense mileages as odometer readings for the mileage estimates and trend.
 - [x] **Insurance policies.** Record each vehicle's policies: insurer, policy number, cover (comprehensive, third
       party…), start and end dates, cost, excess, named drivers and notes (optionally the policy documents, kept on the
       server's disk with the backups). The current policy's end date sets the existing insurance renewal reminder

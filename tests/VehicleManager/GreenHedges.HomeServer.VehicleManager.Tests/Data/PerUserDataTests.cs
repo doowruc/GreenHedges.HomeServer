@@ -24,9 +24,18 @@ public class PerUserDataTests : DatabaseTest
             var vehicle = await TestData.AddVehicleAsync(db);
             vehicleId = vehicle.Id;
             await TestData.AddFillUpAsync(db, vehicleId, new DateOnly(2026, 1, 1), ("Shell", "Meadowbank"));
+            db.Expenses.Add(new Expense
+            {
+                VehicleId = vehicleId, Date = new DateOnly(2026, 1, 2), Supplier = "Test Motors",
+                Lines = [new() { Sequence = 1, Description = "Wipers", Quantity = 1, Net = 10m }]
+            });
+            await db.SaveChangesAsync();
         }
 
         await using var other = TestDatabase.As(NewUser());
+        Assert.False(await other.Expenses.AnyAsync());
+        Assert.False(await other.ExpenseLines.AnyAsync());
+        Assert.Equal(0, await other.ExpenseLines.ExecuteUpdateAsync(s => s.SetProperty(l => l.Net, 0m)));
         Assert.False(await other.Vehicles.AnyAsync());
         Assert.False(await other.Owners.AnyAsync());
         Assert.False(await other.FuelEntries.AnyAsync());

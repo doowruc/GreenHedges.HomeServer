@@ -45,8 +45,10 @@ public sealed record BackupFile
     public List<InsurancePolicyDriverBackup> InsurancePolicyDrivers { get; init; } = [];
     public List<MotTestBackup> MotTests { get; init; } = [];
     public List<MotDefectBackup> MotDefects { get; init; } = [];
+    public List<ExpenseBackup> Expenses { get; init; } = [];
+    public List<ExpenseLineBackup> ExpenseLines { get; init; } = [];
 
-    public BackupCounts Counts => new(Owners.Count, Vehicles.Count, FuelBrands.Count, FuelStations.Count, FuelEntries.Count, ServiceRecords.Count);
+    public BackupCounts Counts => new(Owners.Count, Vehicles.Count, FuelBrands.Count, FuelStations.Count, FuelEntries.Count, ServiceRecords.Count, Expenses.Count);
 
     /// <summary>The name to save the compressed backup as.</summary>
     public string FileName => $"vehicle-manager-backup-{CreatedDate:yyyy-MM-dd-HHmm}.json.gz";
@@ -140,6 +142,16 @@ public sealed record BackupFile
             s.Garage = FuelStops.NormaliseName(s.Garage);
             s.GarageLocation = string.IsNullOrWhiteSpace(s.GarageLocation) ? null : FuelStops.NormaliseName(s.GarageLocation);
         }
+        foreach (var x in Expenses)
+        {
+            x.Supplier = FuelStops.NormaliseName(x.Supplier);
+            x.InvoiceNumber = string.IsNullOrWhiteSpace(x.InvoiceNumber) ? null : x.InvoiceNumber.Trim();
+        }
+        foreach (var l in ExpenseLines)
+        {
+            l.Description = FuelStops.NormaliseName(l.Description);
+            l.PartNumber = string.IsNullOrWhiteSpace(l.PartNumber) ? null : l.PartNumber.Trim();
+        }
         foreach (var p in InsurancePolicies)
         {
             p.Provider = FuelStops.NormaliseName(p.Provider);
@@ -215,6 +227,32 @@ public sealed record BackupFile
                 errors.Add($"Service {s.Id}'s garage location is longer than {ServiceRecord.MaxGarageLength} characters.");
         }
         UniqueIds(ServiceRecords, s => s.Id, "service", errors);
+
+        var expenseIds = UniqueIds(Expenses, x => x.Id, "expense", errors);
+        foreach (var x in Expenses)
+        {
+            if (!vehicleIds.Contains(x.VehicleId)) errors.Add($"Expense {x.Id}'s vehicle ({x.VehicleId}) isn't in the backup.");
+            if (x.Mileage < 0) errors.Add($"Expense {x.Id}'s mileage ({x.Mileage}) is negative.");
+            Text(x.Supplier, Expense.MaxSupplierLength, $"Expense {x.Id}'s supplier", errors);
+            if (x.InvoiceNumber is { Length: > Expense.MaxInvoiceNumberLength })
+                errors.Add($"Expense {x.Id}'s invoice number is longer than {Expense.MaxInvoiceNumberLength} characters.");
+            if (x.Notes is { Length: > Expense.MaxNotesLength })
+                errors.Add($"Expense {x.Id}'s notes are longer than {Expense.MaxNotesLength} characters.");
+            if (x.MileageEstimated && x.Mileage is null) errors.Add($"Expense {x.Id}'s mileage is estimated but missing.");
+        }
+        foreach (var l in ExpenseLines)
+        {
+            if (!expenseIds.Contains(l.ExpenseId)) errors.Add($"An expense line's expense ({l.ExpenseId}) isn't in the backup.");
+            if (!Enum.IsDefined(l.Kind)) errors.Add($"Expense {l.ExpenseId}'s line {l.Sequence} kind ({l.Kind}) isn't a kind of line.");
+            if (!Enum.IsDefined(l.Category)) errors.Add($"Expense {l.ExpenseId}'s line {l.Sequence} category ({l.Category}) isn't an expense category.");
+            Text(l.Description, ExpenseLine.MaxDescriptionLength, $"Expense {l.ExpenseId}'s line {l.Sequence} description", errors);
+            if (l.PartNumber is { Length: > ExpenseLine.MaxPartNumberLength })
+                errors.Add($"Expense {l.ExpenseId}'s line {l.Sequence} part number is longer than {ExpenseLine.MaxPartNumberLength} characters.");
+            if (l.Quantity is <= 0 or >= 1_000_000) errors.Add($"Expense {l.ExpenseId}'s line {l.Sequence} quantity ({l.Quantity}) isn't a quantity.");
+            if (l.Net is <= -100_000_000 or >= 100_000_000 || l.Vat is <= -100_000_000 or >= 100_000_000)
+                errors.Add($"Expense {l.ExpenseId}'s line {l.Sequence} has an amount that isn't an amount.");
+        }
+        Unique(ExpenseLines, l => $"{l.ExpenseId}|{l.Sequence}", l => $"Expense {l.ExpenseId} has more than one line {l.Sequence}.", errors);
 
         UniqueIds(VehicleValuations, v => v.Id, "vehicle value", errors);
         foreach (var v in VehicleValuations)
@@ -299,7 +337,7 @@ public sealed record BackupFile
         }
         Unique(MotDefects, d => $"{d.MotTestId}|{d.Sequence}", d => $"MOT test {d.MotTestId} has more than one defect {d.Sequence}.", errors);
 
-        foreach (var row in new IEnumerable<BackupRow>[] { Owners, Vehicles, FuelBrands, FuelStations, FuelEntries, FuelEntryStops, ServiceRecords, VehicleValuations, InsurancePolicies, InsurancePolicyVehicles, InsurancePolicyDrivers, Claims, MotTests, MotDefects }.SelectMany(r => r))
+        foreach (var row in new IEnumerable<BackupRow>[] { Owners, Vehicles, FuelBrands, FuelStations, FuelEntries, FuelEntryStops, ServiceRecords, VehicleValuations, InsurancePolicies, InsurancePolicyVehicles, InsurancePolicyDrivers, Claims, MotTests, MotDefects, Expenses, ExpenseLines }.SelectMany(r => r))
             if (row.AddedBy.Length > 128 || row.ModifiedBy.Length > 128)
                 errors.Add("An AddedBy or ModifiedBy value is longer than 128 characters.");
 

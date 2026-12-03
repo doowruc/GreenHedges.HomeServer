@@ -14,6 +14,10 @@
     {
         <p class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>This will also delete its @Model.Services service record(s).</p>
     }
+    @if (Model.Expenses > 0)
+    {
+        <p class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>This will also delete its @Model.Expenses expense(s).</p>
+    }
     @if (Model.Claims > 0)
     {
         <p class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>This will also delete its @Model.Claims insurance claim(s).

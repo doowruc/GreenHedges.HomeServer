@@ -8,7 +8,7 @@ namespace GreenHedges.HomeServer.VehicleManager.Data;
 /// <remarks>
 /// Each signed-in user has their own data. Query filters limit every query to the current user's
 /// owners, vehicles, fuel brands and stations, settings, (through their owner) insurance policies and their vehicles, and (through their vehicle) fill-ups and their stops,
-/// service records, MOT tests and their defects, and sent reminders.
+/// service records, expenses and their lines, MOT tests and their defects, and sent reminders.
 /// Saving stamps new user-owned rows with the current user's id and fills in every table's audit columns
 /// (<see cref="AuditedDbContext"/>). With no signed-in user (e.g. at startup) queries return nothing and saving throws. Use
 /// <c>IgnoreQueryFilters()</c> only for deliberate cross-user work.
@@ -32,6 +32,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
     public DbSet<MotDefect> MotDefects => Set<MotDefect>();
     public DbSet<Claim> Claims => Set<Claim>();
     public DbSet<InsurancePolicyDriver> InsurancePolicyDrivers => Set<InsurancePolicyDriver>();
+    public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<ExpenseLine> ExpenseLines => Set<ExpenseLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -67,6 +69,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
              .WithOne(s => s.Vehicle)
              .HasForeignKey(s => s.VehicleId)
              .OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(v => v.Expenses)
+             .WithOne(x => x.Vehicle)
+             .HasForeignKey(x => x.VehicleId)
+             .OnDelete(DeleteBehavior.Cascade);
             e.HasMany(v => v.Valuations)
              .WithOne(s => s.Vehicle)
              .HasForeignKey(s => s.VehicleId)
@@ -90,6 +96,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
         {
             e.HasQueryFilter(s => s.Vehicle!.UserId == CurrentUserId);
             e.HasIndex(s => new { s.VehicleId, s.Date });
+        });
+
+        modelBuilder.Entity<Expense>(e =>
+        {
+            e.HasQueryFilter(x => x.Vehicle!.UserId == CurrentUserId);
+            e.HasIndex(x => new { x.VehicleId, x.Date });
+            e.HasMany(x => x.Lines)
+             .WithOne(l => l.Expense)
+             .HasForeignKey(l => l.ExpenseId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ExpenseLine>(e =>
+        {
+            e.HasQueryFilter(l => l.Expense!.Vehicle!.UserId == CurrentUserId);
+            e.HasIndex(l => new { l.ExpenseId, l.Sequence }).IsUnique();
+            e.Property(l => l.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(l => l.Category).HasConversion<string>().HasMaxLength(20);
+            e.Property(l => l.Quantity).HasPrecision(8, 2);
+            e.Property(l => l.Net).HasPrecision(10, 2);
+            e.Property(l => l.Vat).HasPrecision(10, 2);
         });
 
         modelBuilder.Entity<VehicleValuation>(e =>

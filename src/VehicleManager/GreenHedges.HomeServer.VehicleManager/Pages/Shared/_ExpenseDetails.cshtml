@@ -1,0 +1,59 @@
+@model IEnumerable<ExpenseView>
+@* One dialog per expense with all its lines, opened from _ExpenseTable's descriptions. Rendered once on the page, outside
+   the tables, so the period toggle's two tables share them. *@
+@foreach (var x in Model)
+{
+    <div class="modal fade" id="expense-@x.Id" tabindex="-1" aria-labelledby="expense-@x.Id-title" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="expense-@x.Id-title">
+                        @x.Supplier, @x.Date.ToString("dd/MM/yyyy")
+                        @if (x.InvoiceNumber is { } number) { <span class="text-muted fs-6 ms-1">Invoice @number</span> }
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    @if (x.Mileage is { } miles)
+                    {
+                        <p class="small mb-2">At @miles.ToString("N0") miles@(x.MileageEstimated ? " (estimated)" : "").</p>
+                    }
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-2">
+                            <thead class="table-head">
+                                <tr><th>Kind</th><th>Category</th><th>Description</th><th class="text-end">Qty</th><th class="text-end">Net</th><th class="text-end">VAT</th><th class="text-end">Total</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var l in x.Lines)
+                            {
+                                <tr>
+                                    <td>@l.Kind</td>
+                                    <td>@ExpenseView.CategoryName(l.Category)</td>
+                                    <td>@l.Description@if (l.PartNumber is { } part) { <div class="text-muted small">@part</div> }</td>
+                                    <td class="text-end">@l.Quantity.ToString("0.##")</td>
+                                    <td class="text-end">@l.Net.ToString("C")</td>
+                                    <td class="text-end">@l.Vat.ToString("C")</td>
+                                    <td class="text-end">@l.Total.ToString("C")</td>
+                                </tr>
+                            }
+                            </tbody>
+                            <tfoot>
+                                <tr class="fw-semibold">
+                                    <td colspan="4" class="text-end">Total</td>
+                                    <td class="text-end">@x.Net.ToString("C")</td>
+                                    <td class="text-end">@x.Vat.ToString("C")</td>
+                                    <td class="text-end">@x.Total.ToString("C")</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    @if (x.Notes is { } notes) { <p class="small mb-0" style="white-space: pre-line">@notes</p> }
+                </div>
+                <div class="modal-footer">
+                    <a asp-page="/Vehicles/Expenses/Edit" asp-route-vehicleId="@x.VehicleId" asp-route-id="@x.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

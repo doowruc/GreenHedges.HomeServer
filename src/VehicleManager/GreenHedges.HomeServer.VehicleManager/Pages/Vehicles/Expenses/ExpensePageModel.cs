@@ -1,0 +1,80 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using GreenHedges.HomeServer.VehicleManager.Data;
+using GreenHedges.HomeServer.VehicleManager.Models;
+using GreenHedges.HomeServer.VehicleManager.Services;
+using GreenHedges.HomeServer.VehicleManager.ViewModels;
+
+namespace GreenHedges.HomeServer.VehicleManager.Pages.Vehicles.Expenses;
+
+/// <summary>
+/// Base for a vehicle's expense pages, routed under <c>/Vehicles/{vehicleId}/Expenses</c>. Links and redirects between
+/// them must pass <c>vehicleId</c> (ASP.NET doesn't carry it over to a different page).
+/// </summary>
+public abstract class ExpensePageModel(AppDbContext db) : PageModel
+{
+    [BindProperty(SupportsGet = true)]
+    public int VehicleId { get; set; }
+
+    public string VehicleName { get; private set; } = string.Empty;
+    public string RegistrationNumber { get; private set; } = string.Empty;
+
+    private DisposalMethod? _disposalMethod;
+    private DateOnly? _disposedDate;
+
+    protected AppDbContext Db => db;
+
+    /// <summary>Loads the vehicle from the URL; false if it isn't one of the user's.</summary>
+    protected async Task<bool> LoadVehicleAsync()
+    {
+        var vehicle = await db.Vehicles.Where(v => v.Id == VehicleId)
+            .Select(v => new { v.Make, v.Model, v.RegistrationNumber, v.DisposalMethod, v.DisposedDate }).FirstOrDefaultAsync();
+        if (vehicle is null) return false;
+        VehicleName = $"{vehicle.Make} {vehicle.Model}".Trim();
+        RegistrationNumber = vehicle.RegistrationNumber;
+        _disposalMethod = vehicle.DisposalMethod;
+        _disposedDate = vehicle.DisposedDate;
+        return true;
+    }
+
+    /// <summary>
+    /// Suggestions for <c>_ExpenseForm</c>, which reads them from <c>ViewData["Suppliers"]</c>: every supplier of any
+    /// vehicle's expenses, and every garage of its services.
+    /// </summary>
+    protected async Task LoadSuggestionsAsync()
+    {
+        var suppliers = await db.Expenses.Select(x => x.Supplier).Distinct().ToListAsync();
+        suppliers.AddRange(await db.ServiceRecords.Select(s => s.Garage).Distinct().ToListAsync());
+        ViewData["Suppliers"] = JsonSerializer.Serialize(suppliers.Distinct(StringComparer.OrdinalIgnoreCase).Order());
+    }
+
+    /// <summary>Checks what the attributes can't: an expense can't be after the vehicle went, or in the future.</summary>
+    protected void Validate(ExpenseInput input, string prefix)
+    {
+        if (input.Date is not { } date) return;
+        if (_disposedDate is { } gone && date > gone)
+            ModelState.AddModelError($"{prefix}.Date", $"The vehicle was {VehicleView.DisposalNames(_disposalMethod!.Value).ToLowerInvariant()} on {gone:dd/MM/yyyy}.");
+        if (date > Reminders.UkToday().AddDays(1))
+            ModelState.AddModelError($"{prefix}.Date", "Date can't be in the future.");
+    }
+
+    /// <summary>
+    /// The form's Estimate button (<c>?handler=Estimate&amp;date=</c>, on Create or Edit): the vehicle's mileage on
+    /// <paramref name="date"/> from its odometer readings, as <c>{ mileage, basis }</c> (mileage null when there aren't enough).
+    /// </summary>
+    public async Task<IActionResult> OnGetEstimateAsync(DateOnly date)
+    {
+        if (!await LoadVehicleAsync()) return NotFound();
+        var estimate = MileageEstimate.For(await MileageEstimate.ReadingsAsync(db, VehicleId), date);
+        return new JsonResult(new
+        {
+            mileage = estimate?.Mileage,
+            basis = estimate?.Basis ?? "There aren't enough odometer readings (fill-ups, MOTs or services) to estimate from."
+        });
+    }
+
+    /// <summary>Back to the vehicle's page, on its Expenses tab.</summary>
+    protected RedirectToPageResult RedirectToVehicle() => RedirectToPage("/Vehicles/Details", new { id = VehicleId, tab = DetailsModel.ExpensesTab });
+}

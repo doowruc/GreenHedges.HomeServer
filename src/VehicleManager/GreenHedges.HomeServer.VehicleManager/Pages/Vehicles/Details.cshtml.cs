@@ -26,6 +26,9 @@ public class DetailsModel(AppDbContext db, FuelStatsService stats, VehicleLookup
     /// <summary>The services of the last 12 months, for the period toggle.</summary>
     public List<ServiceRecordView> ServicesLastYear { get; private set; } = [];
     public List<MotTestView> MotTests { get; private set; } = [];
+    /// <summary>The vehicle's expenses, newest first, and those of the last 12 months (for the period toggle).</summary>
+    public List<ExpenseView> Expenses { get; private set; } = [];
+    public List<ExpenseView> ExpensesLastYear { get; private set; } = [];
     /// <summary>The insurance policies that have covered this vehicle, latest-ending first (with all their vehicles, for its share of each).</summary>
     public List<InsurancePolicyView> Policies { get; private set; } = [];
     /// <summary>How many spells the vehicle has had on them (a policy it was switched off and back on to counts twice).</summary>
@@ -69,11 +72,11 @@ public class DetailsModel(AppDbContext db, FuelStatsService stats, VehicleLookup
     /// <summary>All vehicles for the switcher; each option's value is that vehicle's details URL, on the current tab.</summary>
     public List<SelectListItem> VehicleOptions { get; private set; } = [];
 
-    /// <summary>The tab shown first: fuel (the default), services, insurance or MOT, from <c>?tab=</c>.</summary>
+    /// <summary>The tab shown first: fuel (the default), services, expenses, insurance or MOT, from <c>?tab=</c>.</summary>
     public string Tab { get; private set; } = FuelTab;
-    public const string FuelTab = "fuel", ServicesTab = "services", InsuranceTab = "insurance", MotTab = "mot";
+    public const string FuelTab = "fuel", ServicesTab = "services", ExpensesTab = "expenses", InsuranceTab = "insurance", MotTab = "mot";
 
-    private static bool IsOtherTab(string? tab) => tab is ServicesTab or InsuranceTab or MotTab;
+    private static bool IsOtherTab(string? tab) => tab is ServicesTab or ExpensesTab or InsuranceTab or MotTab;
 
     public async Task<IActionResult> OnGetAsync(int id, string? tab)
     {
@@ -95,6 +98,12 @@ public class DetailsModel(AppDbContext db, FuelStatsService stats, VehicleLookup
             .Select(ServiceRecordView.Projection)
             .ToListAsync();
         ServiceSchedule.SetDue(Services, vehicle.ServiceIntervalMonths, vehicle.ServiceIntervalMiles);
+
+        Expenses = await db.Expenses
+            .Where(x => x.VehicleId == id)
+            .OrderByDescending(x => x.Date).ThenByDescending(x => x.Id)
+            .Select(ExpenseView.Projection)
+            .ToListAsync();
 
         Policies = await db.InsurancePolicies
             .Where(p => p.Vehicles.Any(v => v.VehicleId == id))
@@ -122,7 +131,8 @@ public class DetailsModel(AppDbContext db, FuelStatsService stats, VehicleLookup
         var yearAgo = Reminders.UkToday().AddYears(-1);
         MotTestView.MarkPreviousOwner(MotTests, vehicle.PurchasedDate);
         MotTestsLastYear = MotTests.Where(t => t.Date >= yearAgo).ToList();
-        ServicesLastYear = Services.Where(s => s.Date >= yearAgo).ToList();   // late/over badges already set from the full history
+        ServicesLastYear = Services.Where(s => s.Date >= yearAgo).ToList();
+        ExpensesLastYear = Expenses.Where(x => x.Date >= yearAgo).ToList();   // late/over badges already set from the full history
         if (Tab == MotTab && !ShowMotTab) Tab = FuelTab;
 
         // Switching vehicle keeps the tab (the script below updates these links when the tab changes).

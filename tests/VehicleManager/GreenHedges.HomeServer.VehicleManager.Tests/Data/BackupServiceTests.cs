@@ -8,7 +8,7 @@ namespace GreenHedges.HomeServer.VehicleManager.Tests.Data;
 
 public class BackupServiceTests : DatabaseTest
 {
-    /// <summary>A vehicle with due dates, a service interval, two services, two insurance policies and two MOT tests, a single and a split fill-up, and a brand with no stations.</summary>
+    /// <summary>A vehicle with due dates, a service interval, two services, two expenses (one with two lines), two insurance policies and two MOT tests, a single and a split fill-up, and a brand with no stations.</summary>
     private async Task SeedAsync(AppDbContext db)
     {
         var vehicle = await TestData.AddVehicleAsync(db, "BACK 1");
@@ -47,6 +47,20 @@ public class BackupServiceTests : DatabaseTest
         vehicle.ServiceIntervalMiles = 10000;
         vehicle.ServiceRecords.Add(new ServiceRecord { Date = new DateOnly(2025, 6, 30), Mileage = 35000, Garage = "Main Dealer", GarageLocation = "Leeds" });
         vehicle.ServiceRecords.Add(new ServiceRecord { Date = new DateOnly(2024, 6, 1), Mileage = 25000, Garage = "Local Garage", UnderPreviousOwner = true, MileageEstimated = true });
+        vehicle.Expenses.Add(new Expense
+        {
+            Date = new DateOnly(2026, 10, 5), Supplier = "Test Motors", InvoiceNumber = "INV-42", Mileage = 42000, MileageEstimated = true, Notes = "Brakes",
+            Lines =
+            [
+                new() { Sequence = 1, Kind = ExpenseLineKind.Labour, Category = ExpenseCategory.Mot, Description = "MOT test", Quantity = 1, Net = 54.85m },
+                new() { Sequence = 2, Kind = ExpenseLineKind.Part, Category = ExpenseCategory.Repair, Description = "Rear pads", PartNumber = "RP-1", Quantity = 2, Net = 61.20m, Vat = 12.24m }
+            ]
+        });
+        vehicle.Expenses.Add(new Expense
+        {
+            Date = new DateOnly(2026, 4, 1), Supplier = "City Parking",
+            Lines = [new() { Sequence = 1, Kind = ExpenseLineKind.Fee, Category = ExpenseCategory.ParkingAndTolls, Description = "Day ticket", Quantity = 1.5m, Net = 9.50m }]
+        });
         vehicle.Valuations.Add(new VehicleValuation
         {
             Date = new DateOnly(2026, 9, 1), Mileage = 41000, Value = 8250m, Type = ValuationType.Trade, Grade = ValuationGrade.Average, Source = ValuationSource.Parkers
@@ -78,6 +92,8 @@ public class BackupServiceTests : DatabaseTest
         .. await db.FuelEntries.Select(f => $"fill-up {f.Vehicle!.RegistrationNumber} {f.Date} {f.Litres} {f.CostPerLitre} {f.Notes} {f.AddedBy}").ToListAsync(),
         .. await db.FuelEntryStops.Select(s => $"stop {s.FuelEntry!.Date} {s.Sequence} {s.FuelStation!.FuelBrand!.Name}@{s.FuelStation.Name}").ToListAsync(),
         .. await db.ServiceRecords.Select(s => $"service {s.Vehicle!.RegistrationNumber} {s.Date} {s.Mileage} {s.Garage} {s.GarageLocation} previous={s.UnderPreviousOwner} estimated={s.MileageEstimated} {s.AddedBy} {s.AddedDate:O}").ToListAsync(),
+        .. await db.Expenses.Select(x => $"expense {x.Vehicle!.RegistrationNumber} {x.Date} {x.Supplier} {x.InvoiceNumber} {x.Mileage} estimated={x.MileageEstimated} {x.Notes} {x.AddedBy} {x.AddedDate:O}").ToListAsync(),
+        .. await db.ExpenseLines.Select(l => $"expense line {l.Expense!.Supplier} {l.Sequence} {l.Kind} {l.Category} {l.Description} {l.PartNumber} {l.Quantity} {l.Net} {l.Vat} {l.AddedDate:O}").ToListAsync(),
         .. await db.VehicleValuations.Select(v => $"value {v.Vehicle!.RegistrationNumber} {v.Date} {v.Mileage} {v.Value} {v.Type} {v.Grade} {v.Source} {v.AddedBy} {v.AddedDate:O}").ToListAsync(),
         .. await db.InsurancePolicyVehicles.Select(v => $"insured {v.Vehicle!.RegistrationNumber} on {v.Policy!.PolicyNumber} {v.From:O} {v.To:O} {v.Adjustment} {v.AddedDate:O}").ToListAsync(),
         .. await db.InsurancePolicies.Select(p => $"policy {p.Owner!.Name} {p.StartDate:O} {p.EndDate:O} {p.Provider} {p.PolicyNumber} {p.Cover} " +
@@ -102,7 +118,7 @@ public class BackupServiceTests : DatabaseTest
             original = Sorted(await ContentsAsync(db));
             backup = await new BackupService(db).CreateAsync();
         }
-        Assert.Equal(new BackupCounts(2, 1, 3, 2, 2, 2), backup.Counts);
+        Assert.Equal(new BackupCounts(2, 1, 3, 2, 2, 2, 2), backup.Counts);
 
         // Change things after the backup.
         await using (var db = Db())
@@ -151,8 +167,8 @@ public class BackupServiceTests : DatabaseTest
         var empty = new BackupFile { Format = BackupFile.FormatName, Version = BackupFile.CurrentVersion, CreatedDate = DateTime.UtcNow };
         await using (var db = Db()) await new BackupService(db).RestoreAsync(empty);
 
-        await using (var db = Db()) Assert.Equal(new BackupCounts(0, 0, 0, 0, 0, 0), await new BackupService(db).CountAsync());
-        await using (var db = TestDatabase.As(other)) Assert.Equal(new BackupCounts(2, 1, 3, 2, 2, 2), await new BackupService(db).CountAsync());
+        await using (var db = Db()) Assert.Equal(new BackupCounts(0, 0, 0, 0, 0, 0, 0), await new BackupService(db).CountAsync());
+        await using (var db = TestDatabase.As(other)) Assert.Equal(new BackupCounts(2, 1, 3, 2, 2, 2, 2), await new BackupService(db).CountAsync());
     }
 
     [DatabaseFact]
