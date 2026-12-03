@@ -120,7 +120,8 @@ A copy of the real file goes in the private notes too; change both together.
 A healthchecks.io check, "Photos off-site", period **1 day**, grace **15 hours** (CloudBerry's limit): it emails if a
 night fails or doesn't run at all.
 
-The **email report** after every run, like CloudBerry's: whether it worked, rclone's summary, and the photos added,
+The **email report** after every run, like CloudBerry's: whether it worked, how long it took, the files and data it
+scanned, rclone's summary, and the photos added,
 updated and deleted (the first 200 of each in the email, the full list attached when there are more). It goes through
 Resend with the same API key and sender address as the services' alerts; see them with
 `sudo grep -E '^Alerts__(ResendApiKey|From)=' /etc/vehiclemanager/env` and type them into the settings file (the
