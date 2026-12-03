@@ -6,8 +6,9 @@ keeps the files and goes on sharing them over SMB until the home server's hard d
 them from there, then from the drives.
 
 **Status:** **decided 2026-12-02: Plex.** Both servers deployed and tested on a Roku TV (steps 4-7, 2026-11-29 to
-2026-12-02; results under "Results"); Plex chosen for its Roku app (step 9), Jellyfin removed. **Next:** backups for
-Plex, the old file server's Plex turned off, and SRT tracks for the 10-bit HEVC films with PGS subtitles only.
+2026-12-02; results under "Results"); Plex chosen for its Roku app (step 9), Jellyfin removed. Plex backed up nightly
+(2026-12-02), the old file server's Plex turned off (2026-12-03). **Next:** SRT tracks for the 10-bit HEVC films with
+PGS subtitles only.
 
 ## What it has to do
 
@@ -238,8 +239,8 @@ consistency. The JPEG copies of the photos aren't backed up: the job remakes the
    use, and whether it keeps up (no buffering). Two streams at once. The photos: HEIC copies shown the right way up and
    in date order. Results in the private notes.
 8. **A week or two of real use**, on the TVs. (Skipped: the Roku app decided it.)
-9. **(decided 2026-12-02: Plex) Decide:** keep one, remove the other (container, image, folders, LAN port). Then: backups for the winner, the
-   old file server's Plex turned off, and `SERVER.md` updated.
+9. **(decided 2026-12-02: Plex) Decide:** keep one, remove the other (container, image, folders, LAN port). Then: backups for the winner (done
+   2026-12-02), the old file server's Plex turned off (done 2026-12-03), and `SERVER.md` updated.
 
 ## What decides it
 

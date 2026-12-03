@@ -189,7 +189,7 @@ library expects audio) `/media/videos/Music`; **TV** (type TV Shows) `/media/vid
 last server it used). In the app's own settings, **Allow DTS-MA on**: without it the app won't direct play films with
 DTS-HD MA audio, and Plex converts their audio to Dolby Digital Plus.
 
-**The old file server's Plex:** turn it off once this one is set up, so the TVs can't go back to it.
+**The old file server's Plex:** turn it off once this one is set up, so the TVs can't go back to it. Stop it, stop it starting at sign-in, and remove it from the Plex account (Settings → Authorized Devices → Servers), so it leaves the TVs' server list.
 
 ## 6. The photo job
 
