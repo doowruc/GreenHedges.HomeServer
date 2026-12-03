@@ -53,6 +53,7 @@ public class ExpensePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         await using (var db = Db())
         {
             var expense = await db.Expenses.Include(x => x.Lines).SingleAsync();
+            Assert.All(expense.Lines.Cast<Common.Web.Data.AuditedEntity>().Prepend(expense), row => Assert.Equal((UserId, UserId), (row.AddedBy, row.ModifiedBy)));
             Assert.Equal(("Test Motors", (string?)"INV-1", (int?)null), (expense.Supplier, expense.InvoiceNumber, expense.Mileage));
             Assert.Equal(
                 [(1, ExpenseLineKind.Labour, ExpenseCategory.Mot, "MOT test", (string?)null, 1m, 55m, 0m),
@@ -224,9 +225,13 @@ public class ExpensePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
     public async Task Deleting_the_vehicle_takes_its_expenses_with_it()
     {
         var id = await AddVehicleAsync();
-        await AddExpenseAsync(app.ClientFor(UserId), id, Invoice());
+        var client = app.ClientFor(UserId);
+        await AddExpenseAsync(client, id, Invoice());
 
-        await using (var db = Db()) await db.Vehicles.Where(v => v.Id == id).ExecuteDeleteAsync();
+        var confirm = await client.GetAsync($"/Vehicles/Delete/{id}");
+        Assert.Contains("This will also delete its 1 expense(s).", confirm.Text);
+        var deleted = await client.PostFormAsync($"/Vehicles/Delete/{id}", confirm);
+        Assert.Equal(HttpStatusCode.Redirect, deleted.Status);
 
         await using var check = Db();
         Assert.False(await check.Expenses.AnyAsync());

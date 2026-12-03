@@ -11,6 +11,7 @@ public class DeleteModel(AppDbContext db) : PageModel
     public VehicleView Vehicle { get; private set; } = new();
     public int FillUps { get; private set; }
     public int Services { get; private set; }
+    public int Expenses { get; private set; }
     public int Claims { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(int id)
@@ -20,6 +21,7 @@ public class DeleteModel(AppDbContext db) : PageModel
         Vehicle = vehicle;
         FillUps = await db.FuelEntries.CountAsync(f => f.VehicleId == id);
         Services = await db.ServiceRecords.CountAsync(s => s.VehicleId == id);
+        Expenses = await db.Expenses.CountAsync(x => x.VehicleId == id);
         Claims = await db.Claims.CountAsync(c => c.VehicleId == id);
         return Page();
     }

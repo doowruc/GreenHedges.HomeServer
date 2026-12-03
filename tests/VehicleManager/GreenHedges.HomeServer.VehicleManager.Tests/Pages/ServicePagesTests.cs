@@ -230,12 +230,12 @@ public class ServicePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
     }
 
     [DatabaseFact]
-    public async Task Each_dashboard_card_has_Add_fill_up_and_Add_service()
+    public async Task Each_dashboard_card_has_Add_fill_up_Add_service_and_Add_expense()
     {
         var id = await AddVehicleAsync();
         var client = app.ClientFor(UserId);
-        var footer = Regex.Match((await client.GetAsync("/")).Html, @"<div class=""card-footer bg-body"">(.*?)</div>", RegexOptions.Singleline).Groups[1].Value;
-        Assert.Matches($@"href=""/FuelLog/Create\?vehicleId={id}""[^>]*>.*Add fill-up</a>\s*<a class=""btn btn-sm btn-primary"" href=""/Vehicles/{id}/Services/Create""><i class=""bi bi-wrench me-1""></i>Add service</a>", footer);
+        var footer = Regex.Match((await client.GetAsync("/")).Html, @"<div class=""card-footer bg-body d-flex flex-wrap gap-1"">(.*?)</div>", RegexOptions.Singleline).Groups[1].Value;
+        Assert.Matches($@"href=""/FuelLog/Create\?vehicleId={id}""[^>]*>.*Add fill-up</a>\s*<a class=""btn btn-sm btn-primary"" href=""/Vehicles/{id}/Services/Create""><i class=""bi bi-wrench me-1""></i>Add service</a>\s*<a class=""btn btn-sm btn-primary"" href=""/Vehicles/{id}/Expenses/Create""><i class=""bi bi-receipt me-1""></i>Add expense</a>", footer);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/Vehicles/{id}/Services/Create")).Status);
     }
 
