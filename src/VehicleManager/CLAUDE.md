@@ -82,7 +82,8 @@ GreenHedges.HomeServer.VehicleManager/
                ExistingDataClaim, FuelStops (typed names → stops),
                BackupFile (backup JSON format: read/validate/write) + BackupService (create, restore, record),
                Reminders (when to remind; pure) + ReminderEmailer + ScheduledReminders (Coravel, each morning),
-               MileageTrend (recent miles per day from fill-up and MOT odometer readings, for service-by-mileage estimates),
+               OdometerReadings (every odometer reading: fill-ups, MOTs, and services and expenses not estimated; the one source for the rest),
+               MileageTrend (recent miles per day from the odometer readings, for service-by-mileage estimates),
                MileageEstimate (+ MileageReading: a vehicle's mileage on a date, for the service and expense forms' Estimate button), ServiceSchedule (next service from intervals),
                VehicleLookup (MOT/tax dates) over DvlaClient (DVLA Vehicle Enquiry) and MotHistoryClient (DVSA MOT History),
                MotTests (keeps stored MOT tests in step with the DVSA), InsuranceCosts (vehicles' shares of policies, cost chart), Telemetry (OpenTelemetry setup, ActivitySource)
@@ -184,9 +185,8 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
   managed at `/Vehicles/{vehicleId}/Services/...` (`Pages/Vehicles/Services`, base `ServicePageModel`, which 404s a
   service not under the vehicle in the URL). Links and redirects between them must pass `vehicleId`, as for stations.
 - `_ServiceForm`'s Estimate button fetches `ServicePageModel.OnGetEstimateAsync` (`?handler=Estimate&date=` on Create
-  or Edit, JSON `{ mileage, basis }`): `MileageEstimate.For` (unit tested) over `MileageEstimate.ReadingsAsync` (fill-ups,
-  MOT tests in miles, the vehicle's other services, and 0 at `RegistrationDate`; Edit leaves out the service being
-  edited, and services whose mileage was itself estimated). Between readings it interpolates by days; outside them it
+  or Edit, JSON `{ mileage, basis }`): `MileageEstimate.For` (unit tested) over `MileageEstimate.ReadingsAsync` (`OdometerReadings`
+  and 0 at `RegistrationDate`; Edit leaves out the service or expense being edited). Between readings it interpolates by days; outside them it
   uses `MileageTrend` (after) or the earliest readings' rate (before, not below 0). It also ticks the form's
   `MileageEstimated` (on `ServiceRecord`, in the backup), which `_ServiceTable` shows as an "Estimated mileage" badge.
 - `Vehicle.ServiceIntervalMonths`/`ServiceIntervalMiles`: adding the vehicle's latest service (or changing the latest's
@@ -230,7 +230,7 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
   fill-ups are Fuel. `CostOfOwnership.Costs` spreads annual lines over 12 months (a tax line over its months) and each
   insurance period's `InsuranceCosts.Share` over its dates; `CostStats` sums the parts in each period up to today.
 - Pence per mile (dashboard cards and yearly table): `CostPerMile.For` takes a vehicle's costs over the miles between
-  its odometer readings (fill-ups', MOTs' and non-estimated services'; interpolated by day, never beyond the first and
+  its odometer readings (`OdometerReadings`; interpolated by day, never beyond the first and
   last), clipped to its first and last fill-ups (none without), its ownership and today; costs count from the day after the starting reading. `MileCost`s add up
   across vehicles by cost and miles, not by averaging pence.
 - Services the same way (`Expense.ServiceRecordId`, `ClientSetNull`; `ServiceOption`; the form's shared `linkPicker`
@@ -312,9 +312,10 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
 - Service can also be due at `ServiceDueMileage`: whichever of date and mileage comes first. The mileage's date is
   estimated by `Services/MileageTrend` (miles per day from odometer readings over the last 6 months, else all
   of them; null without two readings 28+ days apart), so `DueDates(today, trend)` needs the trend
-  (`MileageTrend.From(entries, motReadings)` or `ForVehiclesAsync(db)`). An estimate has `DueDateView.DueMileage` set.
-  The readings are the fill-ups' and the stored MOT tests' (`MotReadingsAsync`, or `MotTestView.Miles`; UK date of
-  the test, kilometres converted to miles by `MileageTrend.Miles`).
+  (`MileageTrend.From(readings)` or `ForVehiclesAsync(db)`). An estimate has `DueDateView.DueMileage` set.
+  The readings come only from `Services/OdometerReadings`: fill-ups', the stored MOT tests' (UK date of the test,
+  kilometres converted to miles by `MileageTrend.Miles`), and services' and expenses' whose mileage wasn't estimated
+  (an estimate is worked out from the others). Anything new that records a mileage read off the odometer goes there.
 - Reminders go 30 and 7 days before each date (`Reminders.DaysBefore`); a date first seen inside a threshold gets only
   the nearest one. `SentReminder` rows (vehicle, kind, due date, due mileage, days before; cascade with the vehicle; not
   in the backup) stop repeats, matched by `ReminderKey`: by date, or for a mileage estimate by the mileage (its date

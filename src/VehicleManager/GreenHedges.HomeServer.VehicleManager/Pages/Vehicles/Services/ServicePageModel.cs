@@ -65,7 +65,7 @@ public abstract class ServicePageModel(AppDbContext db) : PageModel
         return new JsonResult(new
         {
             mileage = estimate?.Mileage,
-            basis = estimate?.Basis ?? "There aren't enough odometer readings (fill-ups, MOTs or other services) to estimate from."
+            basis = estimate?.Basis ?? "There aren't enough odometer readings (fill-ups, MOTs, expenses or other services) to estimate from."
         });
     }
 

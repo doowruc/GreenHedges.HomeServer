@@ -49,10 +49,10 @@ public class IndexModel(AppDbContext db, FuelStatsService stats) : PageModel
                 .ToListAsync())
             .ToLookup(f => f.VehicleId);
 
-        var motReadings = await MileageTrend.MotReadingsAsync(db);
+        var readings = await OdometerReadings.ForVehiclesAsync(db);
 
         var today = Reminders.UkToday();
-        var dueDates = vehicles.ToDictionary(v => v.Id, v => v.DueDates(today, MileageTrend.From(entries[v.Id], motReadings[v.Id])));
+        var dueDates = vehicles.ToDictionary(v => v.Id, v => v.DueDates(today, MileageTrend.From(readings[v.Id])));
         ComingUp = dueDates.Values.SelectMany(d => d).Where(d => d.IsSoon)
             .OrderBy(d => d.Date).ThenBy(d => d.VehicleName).ThenBy(d => d.Kind)
             .ToList();
@@ -64,16 +64,10 @@ public class IndexModel(AppDbContext db, FuelStatsService stats) : PageModel
         var costs = CostOfOwnership.Costs(entries.SelectMany(e => e), expenseLines, policies);
 
         var costsByVehicle = costs.ToLookup(c => c.VehicleId);
-        // Odometer readings: fill-ups', MOT tests' and services' (not estimated ones).
-        var serviceReadings = (await db.ServiceRecords.Where(s => !s.MileageEstimated)
-                .Select(s => new { s.VehicleId, s.Date, s.Mileage }).ToListAsync())
-            .ToLookup(s => s.VehicleId, s => (s.Date, Odometer: s.Mileage));
-        var readings = vehicles.ToDictionary(v => v.Id, v => entries[v.Id].Where(e => e.Odometer is not null)
-            .Select(e => (e.Date, Odometer: e.Odometer!.Value)).Concat(motReadings[v.Id]).Concat(serviceReadings[v.Id]).ToList());
         // Entries are newest first.
         var fillUps = vehicles.ToDictionary(v => v.Id, v => entries[v.Id].Any() ? (entries[v.Id].Last().Date, entries[v.Id].First().Date) : ((DateOnly, DateOnly)?)null);
         MileCost PerMile(VehicleView v, DateOnly from, DateOnly to) =>
-            CostPerMile.For(costsByVehicle[v.Id], readings[v.Id], fillUps[v.Id], from, to, v.PurchasedDate, v.DisposedDate, today);
+            CostPerMile.For(costsByVehicle[v.Id], readings[v.Id].Select(r => (r.Date, r.Odometer)), fillUps[v.Id], from, to, v.PurchasedDate, v.DisposedDate, today);
         Ownership OwnershipOf(VehicleView v, DateOnly from) =>
             new(Math.Round(costsByVehicle[v.Id].Sum(c => c.Between(from, today)), 2), PerMile(v, from, today));
 

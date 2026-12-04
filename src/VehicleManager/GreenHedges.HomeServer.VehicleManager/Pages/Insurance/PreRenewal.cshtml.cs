@@ -139,12 +139,12 @@ public class PreRenewalModel(AppDbContext db) : PageModel
         var values = (await db.VehicleValuations.Where(v => ids.Contains(v.VehicleId))
             .OrderByDescending(v => v.Date).ThenByDescending(v => v.Id)
             .Select(VehicleValuationView.Projection).ToListAsync()).ToLookup(v => v.VehicleId);
-        var readings = await MileageTrend.ReadingsAsync(db, ids);
+        var readings = await OdometerReadings.ForVehiclesAsync(db, ids);
         Vehicles = vehicles.Select(v =>
         {
             var history = values[v.Id].ToList();
             return new VehicleRow(v.Id, $"{v.Make} {v.Model}".Trim(), v.RegistrationNumber,
-                MileageTrend.SuggestedMileage(readings[v.Id], today), MileageTrend.From(readings[v.Id])?.MilesPerYear,
+                MileageTrend.SuggestedMileage(readings[v.Id].Select(r => (r.Date, r.Odometer)), today), MileageTrend.From(readings[v.Id])?.MilesPerYear,
                 ValuationSummary.For(history), history.FirstOrDefault());
         }).ToList();
     }

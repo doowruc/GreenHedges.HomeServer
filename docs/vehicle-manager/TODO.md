@@ -128,7 +128,8 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
         Cleaning dropped as categories; a tax line covers 12, 6 or 1 months.
   - [x] **Pence per mile** (2026-12-04): the cost of ownership over the miles driven, from odometer readings
         (fill-ups, MOTs and services), on the dashboard's vehicle cards (with the cost) and in its yearly table.
-  - [ ] Expense mileages as odometer readings for the mileage estimates and trend.
+  - [x] **Expense mileages as odometer readings** (2026-12-04): an expense's mileage, unless estimated, counts for the
+        Estimate button, the mileage trend (services now too) and pence per mile, all from one set of readings.
 - [x] **Insurance policies.** Record each vehicle's policies: insurer, policy number, cover (comprehensive, third
       party…), start and end dates, cost, excess, named drivers and notes (optionally the policy documents, kept on the
       server's disk with the backups). The current policy's end date sets the existing insurance renewal reminder

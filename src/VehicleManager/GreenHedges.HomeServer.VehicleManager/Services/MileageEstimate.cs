@@ -65,18 +65,12 @@ public sealed record MileageEstimate(int Mileage, string Basis)
         string.Create(Uk, $"{milesPerDay * 365.25 / 12:N0} miles a month");
 
     /// <summary>
-    /// The current user's odometer readings for a vehicle: its fill-ups', MOT tests' (in miles) and services' (but not
-    /// <paramref name="exceptServiceId"/>, the one being edited, or estimated ones), and none at its first registration.
+    /// A vehicle's odometer readings (<see cref="OdometerReadings"/>, less the service or expense being edited), and
+    /// none at its first registration.
     /// </summary>
-    public static async Task<List<MileageReading>> ReadingsAsync(AppDbContext db, int vehicleId, int? exceptServiceId = null)
+    public static async Task<List<MileageReading>> ReadingsAsync(AppDbContext db, int vehicleId, int? exceptServiceId = null, int? exceptExpenseId = null)
     {
-        var readings = await db.FuelEntries.Where(f => f.VehicleId == vehicleId && f.Odometer != null)
-            .Select(f => new MileageReading(f.Date, f.Odometer!.Value, "a fill-up")).ToListAsync();
-        readings.AddRange((await db.MotTests.Where(t => t.VehicleId == vehicleId && t.Odometer != null)
-                .Select(t => new { t.CompletedDate, Odometer = t.Odometer!.Value, t.OdometerInKilometres }).ToListAsync())
-            .Select(t => new MileageReading(Reminders.UkDate(t.CompletedDate), MileageTrend.Miles(t.Odometer, t.OdometerInKilometres), "the MOT")));
-        readings.AddRange(await db.ServiceRecords.Where(s => s.VehicleId == vehicleId && s.Id != exceptServiceId && !s.MileageEstimated)
-            .Select(s => new MileageReading(s.Date, s.Mileage, "a service")).ToListAsync());
+        var readings = await OdometerReadings.ForVehicleAsync(db, vehicleId, exceptServiceId, exceptExpenseId);
         var registered = await db.Vehicles.Where(v => v.Id == vehicleId).Select(v => v.RegistrationDate).FirstOrDefaultAsync();
         if (registered is { } date) readings.Add(new(date, 0, "first registration"));
         return readings;

@@ -229,7 +229,7 @@ owner", and in red, when a service was later than the interval after the one bef
 "5,000 miles over"). The
 form starts from today and the latest odometer reading, and suggests garages (and their locations) used before.
 For a service whose mileage wasn't recorded, **Estimate** (next to the mileage, once there's a date) fills in an
-estimate from the vehicle's other odometer readings (fill-ups, MOTs, other services, and 0 at first registration):
+estimate from the vehicle's other odometer readings (fill-ups, MOTs, other services, expenses, and 0 at first registration):
 in proportion between the readings either side of the date, or, before or after all of them, at the rate the miles
 were going up at that end. It says what it went by, so you can check it before saving, and ticks **Mileage
 estimated**, which shows as an "Estimated mileage" badge in the list. Estimated mileages aren't used for other estimates.
@@ -240,7 +240,8 @@ one, doesn't change them; editing the latest one's date or mileage works them ou
 
 **Expenses** (per vehicle, on its page) – what's spent on it besides fuel and insurance, one invoice or receipt at a
 time: date, supplier or garage (suggested from those used before, including service garages), optional invoice number,
-mileage (optional, as invoices often leave it out, with the same **Estimate** button as services) and notes. Each has
+mileage (optional, as invoices often leave it out, with the same **Estimate** button as services; a mileage read off
+the odometer counts as a reading for the estimates, the trend and pence per mile) and notes. Each has
 one or more **lines**, in the invoice's order: kind (labour, part or fee), category (MOT, servicing, repair, tyres,
 disposables such as wipers and washer fluid, tax, breakdown cover or other), description, optional part number, quantity, net amount
 and VAT. The net amount is the line's total before VAT, as printed (not a unit price), and the VAT is as printed too
@@ -326,7 +327,7 @@ over the year from the invoice, and only the part up to today counts. Its bars s
 year (all time) stacked by the three, for all vehicles or the one chosen; a year-on-year chart shows each year's
 running total, and a table each year's fuel, maintenance, annual and total, its pence per mile, and the change on the
 year before (this year against last year to the same day). **Pence per mile** is the cost of ownership over the miles
-driven, from the odometer readings (fill-ups, MOTs and services, not estimated mileages; the mileage between readings
+driven, from the odometer readings (fill-ups, MOTs, services and expenses, not estimated mileages; the mileage between readings
 goes up evenly by day). It covers only the time between the first and last readings and the first and last fill-ups
 (so MOTs from before the fuel log don't add miles with no fuel), while the vehicle was yours, and the costs over that
 time: a fill-up counts towards the miles before it, the fuel it puts back. It needs readings at
@@ -348,10 +349,10 @@ They show on the vehicle's page and dashboard card and, when due within 30 days 
 **Coming up** list.
 
 **Service by mileage** – a service can also be due at a mileage, and is due at the date or the mileage, whichever
-comes first. The mileage's date is estimated from the odometer readings of the fill-ups and (with the DVSA set up)
-the MOT tests: the average miles per day over
+comes first. The mileage's date is estimated from the odometer readings: fill-ups, MOT tests (with the DVSA set up),
+and services and expenses whose mileage was read rather than estimated. It's the average miles per day over
 the last 6 months (or all the readings, if the recent ones span less than 28 days). It's shown with "≈", e.g.
-"Service ≈06/11/2026 · in 30 days · 43,000 mi", and moves as you add fill-ups or MOT checks bring in new tests; the vehicle page shows the recent
+"Service ≈06/11/2026 · in 30 days · 43,000 mi", and moves as you add fill-ups, services and expenses or MOT checks bring in new tests; the vehicle page shows the recent
 miles per month. Without two odometer readings at least 28 days apart there's no estimate yet. Reminders for a
 mileage go once each, however much its estimated date moves.
 
