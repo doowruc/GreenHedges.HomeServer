@@ -144,7 +144,8 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
 - [x] **Vehicle lifecycle.** How and when a vehicle went (sold, part exchanged, written off, scrapped) and what it
       fetched, with its purchase price: from then it's out of reminders, lookups, the dashboard and new fill-ups and
       policies, under Previous vehicles, with its history kept.
-- **No PDF uploads** (decided 2026-12-04): invoices, policy documents and V5Cs stay in Dropbox, not in the app.
+- **No PDF uploads or receipt photos** (decided 2026-12-04): invoices, policy documents, V5Cs and fill-up receipts
+  stay in Dropbox, not in the app.
 - [ ] **Partial fill-ups.** A "full tank" flag on `FuelEntry`, so real MPG is worked out from one full fill to the
       next and a partial fill doesn't skew it. Still total miles ÷ total gallons.
 - [ ] **Export.** A ClosedXML `.xlsx` export of the fuel log (filtered by vehicle or year), mirroring the import
@@ -172,8 +173,6 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
 - [x] **Installable on a phone (PWA):** a manifest and icons so it opens like an app from the home screen. *Done
       2026-10-24: favicon (tabs), Apple touch icon, `site.webmanifest` (`standalone`, "Vehicles"); no service worker, as it
       needs the server anyway.*
-- [ ] **Receipt photo** on a fill-up, stored on the server's disk (under the data folder, so it's backed up; was Azure Blob Storage before the move to the home server). Only if it'd actually be used: it adds storage,
-      backup format changes and some cost.
 
 ## Technical improvements
 
