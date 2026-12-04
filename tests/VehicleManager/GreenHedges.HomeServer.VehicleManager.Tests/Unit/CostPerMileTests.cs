@@ -12,9 +12,10 @@ public class CostPerMileTests
     /// <summary>10,000 miles on <see cref="Start"/>, then 10 miles a day for 100 days.</summary>
     private static readonly (DateOnly, int)[] Readings = [(Start, 10_000), (Start.AddDays(100), 11_000)];
 
+    /// <summary>With fill-ups from the first reading to the last, unless <paramref name="fillUps"/> says otherwise.</summary>
     private static MileCost For(IEnumerable<Cost> costs, DateOnly from, DateOnly to, DateOnly? purchased = null, DateOnly? disposed = null,
-        DateOnly? today = null, IEnumerable<(DateOnly, int)>? readings = null) =>
-        CostPerMile.For(costs, readings ?? Readings, from, to, purchased, disposed, today ?? Today);
+        DateOnly? today = null, IEnumerable<(DateOnly, int)>? readings = null, (DateOnly, DateOnly)? fillUps = null, bool noFillUps = false) =>
+        CostPerMile.For(costs, readings ?? Readings, noFillUps ? null : fillUps ?? (Start, Start.AddDays(100)), from, to, purchased, disposed, today ?? Today);
 
     [Fact]
     public void Costs_after_the_first_reading_up_to_the_last_over_the_miles_between()
@@ -50,6 +51,16 @@ public class CostPerMileTests
         Assert.Equal(new MileCost(30, 310), For(costs, DateOnly.MinValue, DateOnly.MaxValue, purchased: Start.AddDays(70)));
         Assert.Equal(new MileCost(40, 400), For(costs, DateOnly.MinValue, DateOnly.MaxValue, disposed: Start.AddDays(40)));
         Assert.Equal(new MileCost(50, 500), For(costs, DateOnly.MinValue, DateOnly.MaxValue, today: Start.AddDays(50)));
+    }
+
+    [Fact]
+    public void Only_counts_between_the_first_and_last_fill_ups()
+    {
+        // Readings from an MOT or service outside the fuel log would be miles with no fuel against them.
+        var costs = new[] { new Cost(1, CostGroup.Annual, Start, Start.AddDays(99), 100) };
+
+        Assert.Equal(new MileCost(50, 500), For(costs, DateOnly.MinValue, DateOnly.MaxValue, fillUps: (Start.AddDays(20), Start.AddDays(70))));
+        Assert.Equal(MileCost.None, For(costs, DateOnly.MinValue, DateOnly.MaxValue, noFillUps: true));
     }
 
     [Fact]

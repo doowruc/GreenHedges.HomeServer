@@ -70,8 +70,10 @@ public class IndexModel(AppDbContext db, FuelStatsService stats) : PageModel
             .ToLookup(s => s.VehicleId, s => (s.Date, Odometer: s.Mileage));
         var readings = vehicles.ToDictionary(v => v.Id, v => entries[v.Id].Where(e => e.Odometer is not null)
             .Select(e => (e.Date, Odometer: e.Odometer!.Value)).Concat(motReadings[v.Id]).Concat(serviceReadings[v.Id]).ToList());
+        // Entries are newest first.
+        var fillUps = vehicles.ToDictionary(v => v.Id, v => entries[v.Id].Any() ? (entries[v.Id].Last().Date, entries[v.Id].First().Date) : ((DateOnly, DateOnly)?)null);
         MileCost PerMile(VehicleView v, DateOnly from, DateOnly to) =>
-            CostPerMile.For(costsByVehicle[v.Id], readings[v.Id], from, to, v.PurchasedDate, v.DisposedDate, today);
+            CostPerMile.For(costsByVehicle[v.Id], readings[v.Id], fillUps[v.Id], from, to, v.PurchasedDate, v.DisposedDate, today);
         Ownership OwnershipOf(VehicleView v, DateOnly from) =>
             new(Math.Round(costsByVehicle[v.Id].Sum(c => c.Between(from, today)), 2), PerMile(v, from, today));
 

@@ -327,8 +327,9 @@ year (all time) stacked by the three, for all vehicles or the one chosen; a year
 running total, and a table each year's fuel, maintenance, annual and total, its pence per mile, and the change on the
 year before (this year against last year to the same day). **Pence per mile** is the cost of ownership over the miles
 driven, from the odometer readings (fill-ups, MOTs and services, not estimated mileages; the mileage between readings
-goes up evenly by day). It covers only the time between the first and last readings while the vehicle was yours, and
-the costs over that time: a fill-up counts towards the miles before it, the fuel it puts back. It needs readings at
+goes up evenly by day). It covers only the time between the first and last readings and the first and last fill-ups
+(so MOTs from before the fuel log don't add miles with no fuel), while the vehicle was yours, and the costs over that
+time: a fill-up counts towards the miles before it, the fuel it puts back. It needs readings at
 least 28 days apart.
 **Vehicle page** – due dates (coloured by how soon they are), then tabs: **Fuel** (last-12-months / all-time stats, an MPG and fuel-price chart, and the full log),
 **Services** (the service history), **Expenses**, **MOT** (with the DVSA set up) and **Insurance** (the policies that covered it, its cost chart, and its values, to edit or delete).

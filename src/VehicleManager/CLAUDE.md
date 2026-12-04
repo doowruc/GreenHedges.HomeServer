@@ -230,7 +230,7 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
   insurance period's `InsuranceCosts.Share` over its dates; `CostStats` sums the parts in each period up to today.
 - Pence per mile (dashboard cards and yearly table): `CostPerMile.For` takes a vehicle's costs over the miles between
   its odometer readings (fill-ups', MOTs' and non-estimated services'; interpolated by day, never beyond the first and
-  last), clipped to its ownership and today; costs count from the day after the starting reading. `MileCost`s add up
+  last), clipped to its first and last fill-ups (none without), its ownership and today; costs count from the day after the starting reading. `MileCost`s add up
   across vehicles by cost and miles, not by averaging pence.
 - Services the same way (`Expense.ServiceRecordId`, `ClientSetNull`; `ServiceOption`; the form's shared `linkPicker`
   script picks one for a Servicing line, and a service's estimated mileage fills in as estimated). The service Delete
