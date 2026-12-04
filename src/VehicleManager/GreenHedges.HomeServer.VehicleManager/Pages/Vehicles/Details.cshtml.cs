@@ -91,6 +91,7 @@ public class DetailsModel(AppDbContext db, FuelStatsService stats, VehicleLookup
             .OrderByDescending(f => f.Date).ThenByDescending(f => f.Id)
             .Select(FuelEntryView.Projection)
             .ToListAsync();
+        await FuelTanks.ApplyAsync(db, Entries);
 
         Services = await db.ServiceRecords
             .Where(s => s.VehicleId == id)
@@ -158,7 +159,7 @@ public class DetailsModel(AppDbContext db, FuelStatsService stats, VehicleLookup
             {
                 date = f.Date.ToString("dd/MM/yy"),
                 mpg = f.CalculatedMpg,
-                dash = f.TripAverageMpg,
+                dash = f.PartialFill ? null : f.TripAverageMpg,
                 price = f.EffectiveCostPerLitre
             }));
 

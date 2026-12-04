@@ -33,6 +33,12 @@ public abstract class FuelFormPageModel(AppDbContext db, FuelStops stops) : Page
     /// <summary>The fill-up before this one for the selected vehicle (for odometer hints).</summary>
     public PreviousFillUp? PreviousEntry { get; private set; }
 
+    /// <summary>
+    /// The litres of the partial fill-ups since the vehicle's last full one before this (0 if none): a full fill-up's
+    /// MPG covers them too (<see cref="FuelTanks"/>), so the form's preview adds them.
+    /// </summary>
+    public decimal PendingPartialLitres { get; private set; }
+
     /// <param name="editingId">The fill-up being edited, so it isn't treated as its own previous fill-up.</param>
     protected async Task LoadLookupsAsync(int? editingId = null)
     {
@@ -59,6 +65,14 @@ public abstract class FuelFormPageModel(AppDbContext db, FuelStops stops) : Page
                 .OrderByDescending(f => f.Date).ThenByDescending(f => f.Id)
                 .Select(f => new PreviousFillUp(f.Date, f.Odometer))
                 .FirstOrDefaultAsync();
+
+            var before = await db.FuelEntries
+                .Where(f => f.VehicleId == Entry.VehicleId && f.Id != editingId && f.Date <= Entry.Date)
+                .OrderByDescending(f => f.Date).ThenByDescending(f => f.Id)
+                .Select(f => new { f.PartialFill, f.Litres })
+                .Take(50)
+                .ToListAsync();
+            PendingPartialLitres = before.TakeWhile(f => f.PartialFill).Sum(f => f.Litres);
         }
     }
 

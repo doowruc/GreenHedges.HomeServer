@@ -329,6 +329,9 @@ namespace GreenHedges.HomeServer.VehicleManager.Data.Migrations
                     b.Property<int?>("Odometer")
                         .HasColumnType("int");
 
+                    b.Property<bool>("PartialFill")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("Range")
                         .HasColumnType("int");
 

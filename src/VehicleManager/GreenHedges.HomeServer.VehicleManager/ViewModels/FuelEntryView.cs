@@ -17,6 +17,15 @@ public class FuelEntryView
     public decimal Litres { get; init; }
     public decimal CostPerLitre { get; init; }
     public decimal? VoucherPerLitre { get; init; }
+
+    /// <summary>Not filled to full: it has no MPG or pence per mile of its own (see <see cref="Tank"/>).</summary>
+    public bool PartialFill { get; init; }
+
+    /// <summary>
+    /// For a full fill-up after partial ones: the litres and cost of it and them together, which its trip miles cover
+    /// (set by <see cref="FuelTanks.ApplyAsync"/>); null otherwise, when its own litres and cost are the tank's.
+    /// </summary>
+    public FuelTank? Tank { get; set; }
     public decimal? TripAverageMpg { get; init; }
     public decimal? TripMiles { get; init; }
     public int? Range { get; init; }
@@ -35,6 +44,7 @@ public class FuelEntryView
         Litres = f.Litres,
         CostPerLitre = f.CostPerLitre,
         VoucherPerLitre = f.VoucherPerLitre,
+        PartialFill = f.PartialFill,
         TripAverageMpg = f.TripAverageMpg,
         TripMiles = f.TripMiles,
         Range = f.Range,
@@ -60,14 +70,20 @@ public class FuelEntryView
 
     public decimal Gallons => Litres / FuelCalculations.LitresPerGallon;
 
-    /// <summary>Real MPG: trip miles since last fill divided by gallons put back in.</summary>
+    /// <summary>The litres put back in for its trip miles: its own, or with the partial fill-ups before it (<see cref="Tank"/>).</summary>
+    public decimal TankLitres => Tank?.Litres ?? Litres;
+
+    /// <summary>What those litres cost.</summary>
+    public decimal TankCost => Tank?.Cost ?? TotalCost;
+
+    /// <summary>Real MPG: trip miles since the last full fill divided by gallons put back in since; none for a partial fill.</summary>
     public decimal? CalculatedMpg =>
-        TripMiles is > 0 && Litres > 0 ? Math.Round(TripMiles.Value / Gallons, 1) : null;
+        !PartialFill && TripMiles is > 0 && TankLitres > 0 ? Math.Round(TripMiles.Value / (TankLitres / FuelCalculations.LitresPerGallon), 1) : null;
 
     /// <summary>How far the trip computer's MPG is from reality (positive = optimistic dash).</summary>
     public decimal? MpgDifference =>
         CalculatedMpg is { } calc && TripAverageMpg is { } dash ? dash - calc : null;
 
     public decimal? CostPerMile =>
-        TripMiles is > 0 ? Math.Round(TotalCost / TripMiles.Value, 3) : null;
+        !PartialFill && TripMiles is > 0 ? Math.Round(TankCost / TripMiles.Value, 3) : null;
 }

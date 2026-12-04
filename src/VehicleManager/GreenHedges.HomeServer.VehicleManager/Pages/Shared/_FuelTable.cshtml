@@ -18,7 +18,7 @@
         f => Len(f.TotalCost.ToString("C")),
         f => Len(f.TripMiles?.ToString("0.0")),
         f => Len(f.TripAverageMpg?.ToString("0.0")),
-        f => Len(f.CalculatedMpg?.ToString("0.0")) + (f.MpgDifference is { } d ? Len(d.ToString("+0.0;-0.0;0.0")) + 3 : 0),
+        f => f.PartialFill ? Len("Partial") : Len(f.CalculatedMpg?.ToString("0.0")) + (f.MpgDifference is { } d ? Len(d.ToString("+0.0;-0.0;0.0")) + 3 : 0),
         f => Len(f.Range),
         f => Len(f.Odometer?.ToString("N0")),
         f => Len(f.CostPerMile is { } c ? (c * 100).ToString("0.0") : "")
@@ -28,9 +28,15 @@
         .Concat(showVehicle ? sizeFrom.DistinctBy(f => f.VehicleName) : [])
         .Distinct().ToList();
 
+    // A full fill-up after partial ones: its MPG and p/mile cover them too (FuelTanks).
+    static string? TankTitle(FuelEntryView f) => f.Tank is { } t
+        ? $"Since the last full tank: {t.Litres:0.00} litres and {t.Cost:C} with {t.PartialFills} partial fill-up{(t.PartialFills == 1 ? "" : "s")}"
+        : null;
+
     async Task Row(FuelEntryView f)
     {
         var diff = f.MpgDifference;
+        var tankTitle = TankTitle(f);
         <tr>
             <td data-order="@f.Date.ToString("yyyy-MM-dd")">@f.Date.ToString("dd/MM/yyyy")</td>
             @if (showVehicle)
@@ -54,7 +60,18 @@
             <td class="text-end">@f.TripMiles?.ToString("0.0")</td>
             <td class="text-end">@f.TripAverageMpg?.ToString("0.0")</td>
             <td class="text-end" data-order="@Sort(f.CalculatedMpg)">
-                @f.CalculatedMpg?.ToString("0.0")
+                @if (f.PartialFill)
+                {
+                    <span class="badge text-bg-secondary" title="Not filled to full: the next full fill-up's MPG and p/mile include it">Partial</span>
+                }
+                else if (tankTitle is not null)
+                {
+                    <span title="@tankTitle">@f.CalculatedMpg?.ToString("0.0")</span>
+                }
+                else
+                {
+                    @f.CalculatedMpg?.ToString("0.0")
+                }
                 @if (diff is { } d)
                 {
                     // Shown whenever there's a dash figure to compare, however small; an exact match is muted.
@@ -63,7 +80,12 @@
             </td>
             <td class="text-end">@f.Range</td>
             <td class="text-end">@f.Odometer?.ToString("N0")</td>
-            <td class="text-end">@(f.CostPerMile is { } c ? (c * 100).ToString("0.0") : "")</td>
+            <td class="text-end">
+                @if (f.CostPerMile is { } c)
+                {
+                    <span title="@tankTitle">@((c * 100).ToString("0.0"))</span>
+                }
+            </td>
             <td class="text-end text-nowrap">
                 <a asp-page="/FuelLog/Edit" asp-route-id="@f.Id" class="btn btn-sm btn-link p-0 me-2" title="Edit"><i class="bi bi-pencil"></i></a>
                 <a asp-page="/FuelLog/Delete" asp-route-id="@f.Id" class="btn btn-sm btn-link p-0 text-danger" title="Delete"><i class="bi bi-trash"></i></a>

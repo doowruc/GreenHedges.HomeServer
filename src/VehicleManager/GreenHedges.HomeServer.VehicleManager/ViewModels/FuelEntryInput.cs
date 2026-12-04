@@ -28,6 +28,9 @@ public class FuelEntryInput
     [Display(Name = "Voucher discount per litre (£)")]
     public decimal? VoucherPerLitre { get; set; }
 
+    [Display(Name = "Partial fill (not filled to full)")]
+    public bool PartialFill { get; set; }
+
     // --- Trip computer figures (as shown on the dash at fill-up) ---
 
     [Range(0, 200)]
@@ -64,6 +67,7 @@ public class FuelEntryInput
         Litres = f.Litres,
         CostPerLitre = f.CostPerLitre,
         VoucherPerLitre = f.VoucherPerLitre,
+        PartialFill = f.PartialFill,
         TripAverageMpg = f.TripAverageMpg,
         TripMiles = f.TripMiles,
         Range = f.Range,
@@ -80,6 +84,7 @@ public class FuelEntryInput
         entry.Litres = Litres;
         entry.CostPerLitre = CostPerLitre;
         entry.VoucherPerLitre = VoucherPerLitre;
+        entry.PartialFill = PartialFill;
         entry.TripAverageMpg = TripAverageMpg;
         entry.TripMiles = TripMiles;
         entry.Range = Range;

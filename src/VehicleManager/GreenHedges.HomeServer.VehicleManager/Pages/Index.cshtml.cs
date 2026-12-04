@@ -43,11 +43,12 @@ public class IndexModel(AppDbContext db, FuelStatsService stats) : PageModel
             .OrderBy(v => v.Make).ThenBy(v => v.Model)
             .Select(VehicleView.Projection)
             .ToListAsync();
-        var entries = (await db.FuelEntries
-                .OrderByDescending(f => f.Date).ThenByDescending(f => f.Id)
-                .Select(FuelEntryView.Projection)
-                .ToListAsync())
-            .ToLookup(f => f.VehicleId);
+        var allEntries = await db.FuelEntries
+            .OrderByDescending(f => f.Date).ThenByDescending(f => f.Id)
+            .Select(FuelEntryView.Projection)
+            .ToListAsync();
+        await FuelTanks.ApplyAsync(db, allEntries);
+        var entries = allEntries.ToLookup(f => f.VehicleId);
 
         var readings = await OdometerReadings.ForVehiclesAsync(db);
 

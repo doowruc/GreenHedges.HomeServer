@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using GreenHedges.HomeServer.VehicleManager.Data;
 using GreenHedges.HomeServer.VehicleManager.Models;
+using GreenHedges.HomeServer.VehicleManager.Services;
 using GreenHedges.HomeServer.VehicleManager.ViewModels;
 
 namespace GreenHedges.HomeServer.VehicleManager.Pages.FuelBrands.Stations;
@@ -32,6 +33,7 @@ public class DetailsModel(AppDbContext db, FuelBrandList brands, FuelStationList
             .OrderByDescending(f => f.Date).ThenBy(f => f.Vehicle!.Make).ThenBy(f => f.Vehicle!.Model).ThenByDescending(f => f.Id)
             .Select(FuelEntryView.Projection)
             .ToListAsync();
+        await FuelTanks.ApplyAsync(db, entries);
 
         Sections = entries.GroupBy(f => f.FuelType).OrderBy(g => g.Key)
             .Select(g => new FuelTypeSection(g.Key, g.ToList()))

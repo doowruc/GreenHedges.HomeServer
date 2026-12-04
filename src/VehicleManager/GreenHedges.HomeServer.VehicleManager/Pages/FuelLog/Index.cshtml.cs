@@ -38,6 +38,7 @@ public class IndexModel(AppDbContext db, FuelStatsService stats) : PageModel
             .OrderByDescending(f => f.Date).ThenBy(f => f.Vehicle!.Make).ThenBy(f => f.Vehicle!.Model).ThenByDescending(f => f.Id)
             .Select(FuelEntryView.Projection)
             .ToListAsync();
+        await FuelTanks.ApplyAsync(db, Entries);
         Summary = stats.Summarise(Entries);
     }
 }

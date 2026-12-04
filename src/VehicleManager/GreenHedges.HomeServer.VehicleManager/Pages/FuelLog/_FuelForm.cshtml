@@ -69,9 +69,16 @@
         <label class="form-label">Total cost</label>
         <div class="form-control-plaintext fw-semibold" id="total-cost">–</div>
     </div>
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="Entry.PartialFill" class="form-check-input" />
+            <label asp-for="Entry.PartialFill" class="form-check-label"></label>
+        </div>
+        <div class="form-text">Don't reset the trip: the next full fill-up's MPG and p/mile cover everything since the last full tank.</div>
+    </div>
 </div>
 
-<h2 class="h6 text-muted text-uppercase mb-3">Trip computer (before resetting)</h2>
+<h2 class="h6 text-muted text-uppercase mb-3">Trip computer (before any reset)</h2>
 <div class="row g-3">
     <div class="col-6 col-md-3">
         <label asp-for="Entry.TripAverageMpg" class="form-label">Average MPG</label>
@@ -104,7 +111,7 @@
         <textarea asp-for="Entry.Notes" class="form-control" rows="2"></textarea>
     </div>
     <div class="col-12">
-        <div class="form-text" id="calc-mpg"></div>
+        <div class="form-text" id="calc-mpg" data-pending-litres="@Model.PendingPartialLitres.ToString(System.Globalization.CultureInfo.InvariantCulture)"></div>
     </div>
 </div>
 
@@ -118,8 +125,12 @@
             $('total-cost').textContent = litres && price
                 ? new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(litres * (price - voucher)) : '–';
             const miles = num('Entry_TripMiles');
+            // A full fill-up after partial ones: the trip covers their fuel too.
+            const pending = parseFloat($('calc-mpg').dataset.pendingLitres) || 0;
             let msg = '';
-            if (litres && miles) msg = `Real MPG for this tank: ${(miles / (litres / 4.54609)).toFixed(1)}`;
+            if ($('Entry_PartialFill').checked) msg = 'Partial fill: no MPG until the next full fill-up';
+            else if (litres && miles) msg = `Real MPG for this tank: ${(miles / ((litres + pending) / 4.54609)).toFixed(1)}`
+                + (pending ? ` (with ${pending.toFixed(2)} litres of partial fill-ups)` : '');
             const hint = $('odo-hint'), odo = num('Entry_Odometer');
             const prev = hint ? parseFloat(hint.dataset.prevOdo) : NaN;
             if (odo && !isNaN(prev)) msg += `${msg ? ' · ' : ''}Odometer change since last fill-up: ${(odo - prev).toLocaleString('en-GB')} miles`;

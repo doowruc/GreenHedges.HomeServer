@@ -8,7 +8,7 @@ namespace GreenHedges.HomeServer.VehicleManager.Tests.Data;
 
 public class BackupServiceTests : DatabaseTest
 {
-    /// <summary>A vehicle with due dates, a service interval, two services, two expenses (one with two lines), two insurance policies and two MOT tests, a single and a split fill-up, and a brand with no stations.</summary>
+    /// <summary>A vehicle with due dates, a service interval, two services, two expenses (one with two lines), two insurance policies and two MOT tests, a partial and a split fill-up, and a brand with no stations.</summary>
     private async Task SeedAsync(AppDbContext db)
     {
         var vehicle = await TestData.AddVehicleAsync(db, "BACK 1");
@@ -75,7 +75,7 @@ public class BackupServiceTests : DatabaseTest
         vehicle.MotTests.Add(new MotTest { CompletedDate = new DateTime(2024, 11, 1, 9, 0, 0), Odometer = 72000, OdometerInKilometres = true });
         vehicle.Expenses.Single(x => x.Supplier == "Test Motors").MotTest = vehicle.MotTests.Single(t => t.MotTestNumber == "123456789012");
         vehicle.Expenses.Single(x => x.Supplier == "Test Motors").ServiceRecord = vehicle.ServiceRecords.Single(s => s.Garage == "Main Dealer");
-        await TestData.AddFillUpAsync(db, vehicle.Id, new DateOnly(2026, 1, 1), ("Shell", "Meadowbank"));
+        (await TestData.AddFillUpAsync(db, vehicle.Id, new DateOnly(2026, 1, 1), ("Shell", "Meadowbank"))).PartialFill = true;
         var split = await TestData.AddFillUpAsync(db, vehicle.Id, new DateOnly(2026, 2, 1), ("BP", "Oak Lane"), ("Shell", "Meadowbank"));
         split.Notes = "Split";
         db.FuelBrands.Add(new FuelBrand { Name = "Empty" });
@@ -91,7 +91,7 @@ public class BackupServiceTests : DatabaseTest
                                             $"paid={v.PurchasePrice} went={v.DisposalMethod} {v.DisposedDate} got={v.DisposalPrice}").ToListAsync(),
         .. await db.FuelBrands.Select(b => $"brand {b.Name} user={b.UserId} {b.AddedDate:O} {b.ModifiedDate:O}").ToListAsync(),
         .. await db.FuelStations.Select(s => $"station {s.FuelBrand!.Name}@{s.Name} user={s.UserId}").ToListAsync(),
-        .. await db.FuelEntries.Select(f => $"fill-up {f.Vehicle!.RegistrationNumber} {f.Date} {f.Litres} {f.CostPerLitre} {f.Notes} {f.AddedBy}").ToListAsync(),
+        .. await db.FuelEntries.Select(f => $"fill-up {f.Vehicle!.RegistrationNumber} {f.Date} {f.Litres} {f.CostPerLitre} partial={f.PartialFill} {f.Notes} {f.AddedBy}").ToListAsync(),
         .. await db.FuelEntryStops.Select(s => $"stop {s.FuelEntry!.Date} {s.Sequence} {s.FuelStation!.FuelBrand!.Name}@{s.FuelStation.Name}").ToListAsync(),
         .. await db.ServiceRecords.Select(s => $"service {s.Vehicle!.RegistrationNumber} {s.Date} {s.Mileage} {s.Garage} {s.GarageLocation} previous={s.UnderPreviousOwner} estimated={s.MileageEstimated} {s.AddedBy} {s.AddedDate:O}").ToListAsync(),
         .. await db.Expenses.Select(x => $"expense {x.Vehicle!.RegistrationNumber} {x.Date} {x.Supplier} {x.InvoiceNumber} {x.Mileage} estimated={x.MileageEstimated} {x.Notes} mot={x.MotTest!.MotTestNumber} service={x.ServiceRecord!.Garage} {x.AddedBy} {x.AddedDate:O}").ToListAsync(),
