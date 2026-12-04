@@ -146,11 +146,10 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
       policies, under Previous vehicles, with its history kept.
 - **No PDF uploads or receipt photos** (decided 2026-12-04): invoices, policy documents, V5Cs and fill-up receipts
   stay in Dropbox, not in the app.
+- **No export** (decided 2026-12-04): the app is the master copy of the data, and the nightly backups are its copies.
 - [x] **Partial fill-ups** (2026-12-04). A "Partial fill" flag on `FuelEntry` (the trip isn't reset at one), so real
       MPG and pence per mile are worked out from one full fill to the next and a partial fill doesn't skew them. Still
       total miles ÷ total gallons.
-- [ ] **Export.** A ClosedXML `.xlsx` export of the fuel log (filtered by vehicle or year), mirroring the import
-      format so data can make the round trip.
 
 ## Smaller improvements
 
