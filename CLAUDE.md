@@ -18,6 +18,19 @@ docker compose up -d --wait  # local SQL Server (compose.yaml) for the web apps'
 - CI (`.github/workflows/ci.yml`) builds and runs every test, with its own SQL Server, on each PR and on `main`.
 - When fixing a bug, add a test that fails without the fix.
 
+## Web apps' pages
+
+Rules for every web app's pages (each app's `CLAUDE.md` has the rest of its front end):
+
+- **Hover text:** write `title="…"` and nothing else. Common.Web's `tooltips.js` (each layout loads it after
+  Bootstrap's script, and `tooltips.css` with the other styles, from `~/_content/GreenHedges.HomeServer.Common.Web/`)
+  turns it into a Bootstrap tooltip, never the browser's own, and marks what has one: text gets `has-tip` (a dotted
+  underline and the help cursor), an icon `has-tip-icon` (the help cursor). Links, buttons and form controls aren't
+  marked; their tooltip just names them. Elements added later (a cloned form row) get theirs too.
+- Put the title on the text it explains, not on a block around it (a card, a table row), or the whole block is
+  underlined. A dropdown's toggle keeps the browser's title (Bootstrap can't put a tooltip on it).
+- Shared front-end files live once in Common.Web's `wwwroot/` (a Razor class library), not copied into each app.
+
 ## Git and pull requests
 
 - Never commit to `main`: one branch and PR per change. Merge only on green CI, with a merge commit, then delete the

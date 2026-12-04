@@ -99,8 +99,8 @@ public class DashboardPagesTests(AppFactory app) : DatabaseTest, IClassFixture<A
 
         var page = await app.ClientFor(UserId).GetAsync("/");
         // Last 12 months, then all time: the fill-ups after the first reading over the 2,000 miles since it.
-        Assert.Equal(["£180", "£240"], Regex.Matches(page.Html, @">Cost</div><div class=""value"">([^<]*)<").Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)));
-        Assert.Equal(["6.0p", "6.0p"], Regex.Matches(page.Html, @">Pence / mile</div><div class=""value"">([^<]*)<").Select(m => m.Groups[1].Value));
+        Assert.Equal(["£180", "£240"], Regex.Matches(page.Html, @">Cost</span></div><div class=""value"">([^<]*)<").Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)));
+        Assert.Equal(["6.0p", "6.0p"], Regex.Matches(page.Html, @">Pence / mile</span></div><div class=""value"">([^<]*)<").Select(m => m.Groups[1].Value));
         Assert.Contains("£120 over 2,000 miles", WebUtility.HtmlDecode(page.Html));
         if (Today.DayOfYear > 200)
             Assert.StartsWith($"{Today.Year} to {Today:d MMM} £180 £0 £0 £180 6.0p", TableRows(page.Text)[0]);
@@ -113,7 +113,7 @@ public class DashboardPagesTests(AppFactory app) : DatabaseTest, IClassFixture<A
             await TestData.AddFillUpAsync(db, (await TestData.AddVehicleAsync(db, FakeVehicleApis.NewRegistration())).Id, Today, ("Shell", "Meadowbank"));
 
         var page = await app.ClientFor(UserId).GetAsync("/");
-        Assert.Equal(["–", "–"], Regex.Matches(page.Html, @">Pence / mile</div><div class=""value"">([^<]*)<").Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)));
+        Assert.Equal(["–", "–"], Regex.Matches(page.Html, @">Pence / mile</span></div><div class=""value"">([^<]*)<").Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)));
         Assert.Contains("Needs odometer readings", page.Html);
     }
 

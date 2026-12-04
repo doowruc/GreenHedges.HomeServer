@@ -1,0 +1,3 @@
+/* Marks for hover text: tooltips.js adds the classes, so pages only write title="…". */
+.has-tip { text-decoration: underline dotted; text-underline-offset: .2em; cursor: help; }
+.has-tip-icon { cursor: help; }

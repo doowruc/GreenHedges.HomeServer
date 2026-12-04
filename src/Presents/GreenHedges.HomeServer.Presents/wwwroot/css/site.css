@@ -7,9 +7,5 @@
 /* Equal-width digits, so amounts line up in columns. */
 .amount { font-variant-numeric: tabular-nums; }
 
-/* A value with more in its tooltip (title): underlined with dots, as is usual. */
-.has-tip { text-decoration: underline dotted; text-underline-offset: .2em; cursor: help; }
-.has-tip-icon { cursor: help; }
-
 .stat-card .value { font-size: 1.4rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stat-card .label { font-size: .8rem; color: var(--bs-secondary-color); text-transform: uppercase; letter-spacing: .03em; }

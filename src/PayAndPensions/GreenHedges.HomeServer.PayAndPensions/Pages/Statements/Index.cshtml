@@ -68,7 +68,7 @@
                     var f = r.Figures;
                     <tr data-row-menu data-edit="@Url.Page("Edit", new { personId = Model.PersonId, pensionId = Model.PensionId, id = r.Id })"
                         data-delete="@Url.Page("Delete", new { personId = Model.PersonId, pensionId = Model.PensionId, id = r.Id })">
-                        <td class="text-nowrap">@r.Date.ToString("dd/MM/yy")@if (r.Notes is not null) {<i class="bi bi-sticky ms-1 text-body-secondary has-tip-icon" title="@r.Notes" aria-label="Notes: @r.Notes"></i>}</td>
+                        <td class="text-nowrap">@r.Date.ToString("dd/MM/yy")@if (r.Notes is not null) {<i class="bi bi-sticky ms-1 text-body-secondary" title="@r.Notes" aria-label="Notes: @r.Notes"></i>}</td>
                         <td class="section-end">@r.Label</td>
                         <td class="text-end fw-semibold">@Money(r.Value)</td>
                         <td class="text-end">@Signed(f.Change)</td>

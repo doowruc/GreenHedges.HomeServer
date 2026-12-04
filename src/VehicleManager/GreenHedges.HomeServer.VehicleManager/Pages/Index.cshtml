@@ -119,8 +119,8 @@ else
                     {
                         <div class="row text-center g-2 mb-3 period-stats" data-period="@period">
                             <div class="col-6 col-sm-3"><div class="stat-card"><div class="label">MPG</div><div class="value">@(summary.AverageMpg?.ToString("0.0") ?? "–")</div></div></div>
-                            <div class="col-6 col-sm-3"><div class="stat-card" title="Cost of ownership: fuel, maintenance and annual costs"><div class="label">Cost</div><div class="value">@ownership.Cost.ToString("C0")</div></div></div>
-                            <div class="col-6 col-sm-3"><div class="stat-card" title="@PerMileTitle(ownership.PerMile)"><div class="label">Pence / mile</div><div class="value">@PencePerMile(ownership.PerMile.PencePerMile)</div></div></div>
+                            <div class="col-6 col-sm-3"><div class="stat-card"><div class="label"><span title="Cost of ownership: fuel, maintenance and annual costs">Cost</span></div><div class="value">@ownership.Cost.ToString("C0")</div></div></div>
+                            <div class="col-6 col-sm-3"><div class="stat-card"><div class="label"><span title="@PerMileTitle(ownership.PerMile)">Pence / mile</span></div><div class="value">@PencePerMile(ownership.PerMile.PencePerMile)</div></div></div>
                             <div class="col-6 col-sm-3"><div class="stat-card"><div class="label">Odometer</div><div class="value">@(c.AllTime.LatestOdometer?.ToString("N0") ?? "–")</div></div></div>
                         </div>
                     }

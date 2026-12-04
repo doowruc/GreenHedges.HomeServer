@@ -69,8 +69,7 @@ GreenHedges.HomeServer.Presents/
                /{year}/Edit: the budget; Delete at /{year}/Delete, with its presents), History/Index (every year:
                each child's spent and cash, each child's total, the year's), Children/* (Index with move
                up/down, Create, Edit, Delete; ChildRules), Import/ (at /Import), Account/* (sign in/out), Shared/ (layout)
-  wwwroot/     css/site.css, js/color-mode.js (light/dark/system, as Vehicle Manager), js/tooltips.js (every
-               title="…" becomes a Bootstrap tooltip: pages just write title), js/purchase-share.js (the
+  wwwroot/     css/site.css, js/color-mode.js (light/dark/system, as Vehicle Manager), js/purchase-share.js (the
                form's "Counts as" as you type, rounded as Shares), favicon.svg/.ico + icons/ +
                site.webmanifest (made by ../make-icons.py from Bootstrap Icons' gift on the navbar's dark grey;
                re-run it to change them: needs rsvg-convert, brew install librsvg)
