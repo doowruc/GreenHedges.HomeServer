@@ -126,6 +126,9 @@ namespace GreenHedges.HomeServer.VehicleManager.Data.Migrations
                     b.Property<DateTime>("ModifiedDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("MotTestId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -145,6 +148,8 @@ namespace GreenHedges.HomeServer.VehicleManager.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MotTestId");
 
                     b.HasIndex("VehicleId", "Date");
 
@@ -1179,11 +1184,17 @@ namespace GreenHedges.HomeServer.VehicleManager.Data.Migrations
 
             modelBuilder.Entity("GreenHedges.HomeServer.VehicleManager.Models.Expense", b =>
                 {
+                    b.HasOne("GreenHedges.HomeServer.VehicleManager.Models.MotTest", "MotTest")
+                        .WithMany()
+                        .HasForeignKey("MotTestId");
+
                     b.HasOne("GreenHedges.HomeServer.VehicleManager.Models.Vehicle", "Vehicle")
                         .WithMany("Expenses")
                         .HasForeignKey("VehicleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("MotTest");
 
                     b.Navigation("Vehicle");
                 });

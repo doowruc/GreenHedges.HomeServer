@@ -102,6 +102,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser? c
         {
             e.HasQueryFilter(x => x.Vehicle!.UserId == CurrentUserId);
             e.HasIndex(x => new { x.VehicleId, x.Date });
+            // No action in the database (SQL Server refuses a second cascade path from the vehicle); EF clears the
+            // link on tracked expenses when their test is removed, and MotTests.SyncAsync loads them so it can.
+            e.HasOne(x => x.MotTest).WithMany().HasForeignKey(x => x.MotTestId).OnDelete(DeleteBehavior.ClientSetNull);
             e.HasMany(x => x.Lines)
              .WithOne(l => l.Expense)
              .HasForeignKey(l => l.ExpenseId)

@@ -16,9 +16,19 @@ public class ExpenseView
     public string? Notes { get; init; }
     public List<ExpenseLineView> Lines { get; init; } = [];
 
+    /// <summary>The MOT test it was for, if any: its id, when it was completed (UTC) and whether it passed.</summary>
+    public int? MotTestId { get; init; }
+    public DateTime? MotTestCompleted { get; init; }
+    public bool MotTestPassed { get; init; }
+    public DateOnly? MotTestDate => MotTestCompleted is { } completed ? Services.Reminders.UkDate(completed) : null;
+
     public decimal Net => Lines.Sum(l => l.Net);
     public decimal Vat => Lines.Sum(l => l.Vat);
     public decimal Total => Net + Vat;
+
+    /// <summary>The MOT lines' total, and everything else on it (e.g. repairs done at the MOT).</summary>
+    public decimal MotTotal => Lines.Where(l => l.Category == ExpenseCategory.Mot).Sum(l => l.Total);
+    public decimal OtherTotal => Total - MotTotal;
 
     /// <summary>Its lines' categories, in the order they first appear.</summary>
     public IEnumerable<ExpenseCategory> Categories => Lines.Select(l => l.Category).Distinct();
@@ -44,6 +54,9 @@ public class ExpenseView
         Mileage = x.Mileage,
         MileageEstimated = x.MileageEstimated,
         Notes = x.Notes,
+        MotTestId = x.MotTestId,
+        MotTestCompleted = x.MotTest != null ? x.MotTest.CompletedDate : null,
+        MotTestPassed = x.MotTest != null && x.MotTest.Passed,
         Lines = x.Lines.OrderBy(l => l.Sequence).Select(l => new ExpenseLineView
         {
             Kind = l.Kind, Category = l.Category, Description = l.Description, PartNumber = l.PartNumber,

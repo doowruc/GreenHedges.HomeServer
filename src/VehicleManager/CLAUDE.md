@@ -212,7 +212,16 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
 - `_ExpenseForm`'s lines are table rows renumbered by its script after adding or removing one (as `_FuelForm`'s
   stops), so they bind as `Expense.Lines[0]`, `[1]`, …; a new line copies the kind and category of the one above.
   The tab's table is `_ExpenseTable` (a DataTable like `_ServiceTable`); each row's description opens its lines in a
-  dialog from `_ExpenseDetails`, rendered once on the page.
+  dialog from `_ExpenseDetails`, rendered once on the page (after the tab panes, so the MOT tab can open them too).
+- An expense can be for one of its vehicle's MOT tests (`Expense.MotTestId`, optional; many expenses to a test).
+  The FK is `ClientSetNull` (no action in the database): Vehicles already cascade to both Expenses and MotTests, and
+  SQL Server refuses a second cascade path, so `MotTests.SyncAsync` clears the link itself before removing a test the
+  DVSA dropped (and anything deleting MOT tests directly must delete or unlink expenses first, as `TestDatabase` does).
+  `ExpensePageModel.ValidateAsync` rejects another vehicle's test and fills an empty mileage from the test's reading.
+  The form's "MOT test" select (`MotTestOption`, newest first) is picked by its script when a line's category is MOT
+  and a test is on the date or up to 14 days before, until changed by hand. The MOT tab lists each test's expenses
+  (`MotTestView.Expenses`, with `ExpenseView.MotTotal`/`OtherTotal`); the backup has `ExpenseBackup.MotTestId`,
+  checked to be the same vehicle's test.
 
 **Insurance policies** (`/Insurance`, a top-level nav link)
 - `InsurancePolicy` belongs to an `Owner` (the policyholder; FK `Restrict`, so an owner with policies can't be

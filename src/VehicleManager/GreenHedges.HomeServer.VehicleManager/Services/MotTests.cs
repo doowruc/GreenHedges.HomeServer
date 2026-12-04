@@ -9,7 +9,7 @@ public static class MotTests
 {
     /// <summary>
     /// Makes the vehicle's stored tests match the DVSA's (without saving): new tests are added, changed ones
-    /// updated in place, and ones the DVSA no longer has removed. Tests are matched by completion time and test number.
+    /// updated in place, and ones the DVSA no longer has removed (unlinking any expenses for them). Tests are matched by completion time and test number.
     /// A test without a completion time (possible for commercial vehicles) is skipped.
     /// </summary>
     public static async Task SyncAsync(AppDbContext db, Vehicle vehicle, IEnumerable<MotHistoryTest> fromDvsa)
@@ -36,6 +36,13 @@ public static class MotTests
             Copy(test, stored);
         }
 
+        // Expenses for a test that's going keep their costs and lose the link (the database won't clear it itself).
+        if (unmatched.Count > 0)
+        {
+            var goneIds = unmatched.Select(t => t.Id).ToList();
+            foreach (var expense in await db.Expenses.Where(x => x.MotTestId != null && goneIds.Contains(x.MotTestId.Value)).ToListAsync())
+                expense.MotTestId = null;
+        }
         db.MotTests.RemoveRange(unmatched);
     }
 

@@ -23,7 +23,7 @@ public class CreateModel(AppDbContext db) : ExpensePageModel(db)
     public async Task<IActionResult> OnPostAsync()
     {
         if (!await LoadVehicleAsync()) return NotFound();
-        Validate(Expense, nameof(Expense));
+        await ValidateAsync(Expense, nameof(Expense));
         if (!ModelState.IsValid)
         {
             if (Expense.Lines.Count == 0) Expense.Lines.Add(new ExpenseLineInput());

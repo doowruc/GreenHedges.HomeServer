@@ -51,6 +51,31 @@ public class MotTestsSyncTests : DatabaseTest
     }
 
     [DatabaseFact]
+    public async Task An_expense_for_a_test_the_DVSA_drops_is_kept_without_the_link()
+    {
+        await using (var db = Db()) await TestData.AddVehicleAsync(db);
+        await SyncAsync(Test(First, "111"), Test(Second, "222"));
+        await using (var db = Db())
+        {
+            var vehicle = await db.Vehicles.SingleAsync();
+            foreach (var test in await db.MotTests.ToListAsync())
+                db.Expenses.Add(new Expense
+                {
+                    VehicleId = vehicle.Id, MotTestId = test.Id, Date = DateOnly.FromDateTime(test.CompletedDate), Supplier = "Test Motors " + test.MotTestNumber,
+                    Lines = [new() { Sequence = 1, Category = ExpenseCategory.Mot, Description = "MOT test", Quantity = 1, Net = 54.85m }]
+                });
+            await db.SaveChangesAsync();
+        }
+
+        await SyncAsync(Test(Second, "222"));
+
+        await using var check = Db();
+        Assert.Equal([("Test Motors 111", (string?)null), ("Test Motors 222", "222")],
+            (await check.Expenses.OrderBy(x => x.Supplier).Select(x => new { x.Supplier, Number = x.MotTest!.MotTestNumber }).ToListAsync())
+                .Select(x => (x.Supplier, x.Number)));
+    }
+
+    [DatabaseFact]
     public async Task Other_users_MOT_tests_arent_seen()
     {
         await using (var db = Db()) await TestData.AddVehicleAsync(db);

@@ -239,6 +239,9 @@ public sealed record BackupFile
             if (x.Notes is { Length: > Expense.MaxNotesLength })
                 errors.Add($"Expense {x.Id}'s notes are longer than {Expense.MaxNotesLength} characters.");
             if (x.MileageEstimated && x.Mileage is null) errors.Add($"Expense {x.Id}'s mileage is estimated but missing.");
+            if (x.MotTestId is { } testId && MotTests.FirstOrDefault(t => t.Id == testId) is var test && test?.VehicleId != x.VehicleId)
+                errors.Add(test is null ? $"Expense {x.Id}'s MOT test ({testId}) isn't in the backup."
+                                        : $"Expense {x.Id}'s MOT test ({testId}) is another vehicle's.");
         }
         foreach (var l in ExpenseLines)
         {

@@ -61,7 +61,7 @@ public class BackupService(AppDbContext db)
         Expenses = await db.Expenses.OrderBy(x => x.Id).Select(x => new ExpenseBackup
         {
             Id = x.Id, VehicleId = x.VehicleId, Date = x.Date, Supplier = x.Supplier, InvoiceNumber = x.InvoiceNumber,
-            Mileage = x.Mileage, MileageEstimated = x.MileageEstimated, Notes = x.Notes,
+            Mileage = x.Mileage, MileageEstimated = x.MileageEstimated, Notes = x.Notes, MotTestId = x.MotTestId,
             AddedDate = x.AddedDate, AddedBy = x.AddedBy, ModifiedDate = x.ModifiedDate, ModifiedBy = x.ModifiedBy
         }).ToListAsync(),
         ExpenseLines = await db.ExpenseLines.OrderBy(l => l.ExpenseId).ThenBy(l => l.Sequence).Select(l => new ExpenseLineBackup
@@ -222,6 +222,8 @@ public class BackupService(AppDbContext db)
         }));
         foreach (var t in backup.MotTests)
             vehicles[t.VehicleId].MotTests.Add(motTests[t.Id]);
+        foreach (var x in backup.Expenses.Where(x => x.MotTestId is not null))
+            expenses[x.Id].MotTest = motTests[x.MotTestId!.Value];
         foreach (var d in backup.MotDefects)
             motTests[d.MotTestId].Defects.Add(Audited(d, new MotDefect { Sequence = d.Sequence, Type = d.Type, Text = d.Text, Dangerous = d.Dangerous }));
         foreach (var s in backup.FuelEntryStops)
