@@ -44,7 +44,6 @@ public class ExpenseView
     public static string CategoryName(ExpenseCategory category) => category switch
     {
         ExpenseCategory.Mot => "MOT",
-        ExpenseCategory.ParkingAndTolls => "Parking & tolls",
         ExpenseCategory.BreakdownCover => "Breakdown cover",
         _ => category.ToString()
     };
@@ -68,7 +67,7 @@ public class ExpenseView
         Lines = x.Lines.OrderBy(l => l.Sequence).Select(l => new ExpenseLineView
         {
             Kind = l.Kind, Category = l.Category, Description = l.Description, PartNumber = l.PartNumber,
-            Quantity = l.Quantity, Net = l.Net, Vat = l.Vat
+            Quantity = l.Quantity, Net = l.Net, Vat = l.Vat, CoversMonths = l.CoversMonths
         }).ToList()
     };
 }

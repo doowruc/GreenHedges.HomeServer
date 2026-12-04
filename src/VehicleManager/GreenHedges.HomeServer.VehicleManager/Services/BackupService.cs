@@ -67,7 +67,7 @@ public class BackupService(AppDbContext db)
         ExpenseLines = await db.ExpenseLines.OrderBy(l => l.ExpenseId).ThenBy(l => l.Sequence).Select(l => new ExpenseLineBackup
         {
             ExpenseId = l.ExpenseId, Sequence = l.Sequence, Kind = l.Kind, Category = l.Category, Description = l.Description,
-            PartNumber = l.PartNumber, Quantity = l.Quantity, Net = l.Net, Vat = l.Vat,
+            PartNumber = l.PartNumber, Quantity = l.Quantity, Net = l.Net, Vat = l.Vat, CoversMonths = l.CoversMonths,
             AddedDate = l.AddedDate, AddedBy = l.AddedBy, ModifiedDate = l.ModifiedDate, ModifiedBy = l.ModifiedBy
         }).ToListAsync(),
         VehicleValuations = await db.VehicleValuations.OrderBy(v => v.Id).Select(v => new VehicleValuationBackup
@@ -190,7 +190,8 @@ public class BackupService(AppDbContext db)
             expenses[l.ExpenseId].Lines.Add(Audited(l, new ExpenseLine
             {
                 Sequence = l.Sequence, Kind = l.Kind, Category = l.Category, Description = l.Description, PartNumber = l.PartNumber,
-                Quantity = l.Quantity, Net = l.Net, Vat = l.Vat
+                Quantity = l.Quantity, Net = l.Net, Vat = l.Vat,
+                CoversMonths = l.Category == ExpenseCategory.Tax ? l.CoversMonths ?? 12 : null
             }));
         foreach (var v in backup.VehicleValuations)
             vehicles[v.VehicleId].Valuations.Add(Audited(v, new VehicleValuation

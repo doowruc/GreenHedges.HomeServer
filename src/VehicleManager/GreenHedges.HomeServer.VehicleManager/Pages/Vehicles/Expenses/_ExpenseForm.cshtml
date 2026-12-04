@@ -89,7 +89,18 @@
                 {
                     <tr class="expense-line">
                         <td><select asp-for="Lines[i].Kind" asp-items="kinds" class="form-select form-select-sm line-kind" aria-label="Kind"></select></td>
-                        <td><select asp-for="Lines[i].Category" asp-items="categories" class="form-select form-select-sm line-category" aria-label="Category"></select></td>
+                        <td>
+                            <select asp-for="Lines[i].Category" asp-items="categories" class="form-select form-select-sm line-category" aria-label="Category"></select>
+                            @* Only for tax (shown by the script below): a monthly direct debit covers 1 month, not 12. *@
+                            <select name="Expense.Lines[@i].CoversMonths" id="Expense_Lines_@(i)__CoversMonths" class="form-select form-select-sm mt-1 line-covers@(Model.Lines[i].Category == ExpenseCategory.Tax ? "" : " d-none")"
+                                    aria-label="Covers" title="How long the payment covers">
+                                @foreach (var months in ExpenseLine.CoversMonthsChoices)
+                                {
+                                    <option value="@months" selected="@((Model.Lines[i].CoversMonths ?? 12) == months)">@(months == 1 ? "1 month" : $"{months} months")</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Lines[i].CoversMonths" class="text-danger small"></span>
+                        </td>
                         <td>
                             <input asp-for="Lines[i].Description" class="form-control form-control-sm line-description" aria-label="Description" />
                             <span asp-validation-for="Lines[i].Description" class="text-danger small"></span>
@@ -233,10 +244,16 @@
             copy.querySelector('.line-quantity').value = '1';
             copy.querySelector('.line-kind').value = last.querySelector('.line-kind').value;
             copy.querySelector('.line-category').value = last.querySelector('.line-category').value;
+            copy.querySelector('.line-covers').value = last.querySelector('.line-covers').value;
             copy.querySelectorAll('[data-valmsg-for]').forEach(s => { s.textContent = ''; s.className = 'text-danger small field-validation-valid'; });
             last.after(copy);
             renumber();
             copy.querySelector('.line-description').focus();
+        });
+        // The Covers choice shows only on a tax line.
+        lines.addEventListener('change', e => {
+            if (e.target.matches('.line-category'))
+                e.target.closest('.expense-line').querySelector('.line-covers').classList.toggle('d-none', e.target.value !== 'Tax');
         });
         lines.addEventListener('click', e => {
             const remove = e.target.closest('.remove-line');

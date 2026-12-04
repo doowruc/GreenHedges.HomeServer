@@ -110,7 +110,7 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
       owner (ticked automatically for dates before the purchase date). A service interval (months and/or miles) on the
       vehicle sets the next service's due date and mileage when its latest service is added. The history is a
       DataTable with red badges for services later than the interval after the one before.
-- [ ] **Running costs other than fuel.** One `Expense` table for servicing, tyres, repairs, tax, parking and tolls.
+- [ ] **Running costs other than fuel.** One `Expense` table for servicing, tyres, repairs, disposables and tax.
       This makes pence per mile a true total cost of ownership rather than fuel only.
   - [x] **Expenses** (2026-12-03): an `Expense` per invoice or receipt (date, supplier, invoice number, optional
         mileage with Estimate, notes) with `ExpenseLine`s (kind: labour, part or fee; category; description; part
@@ -122,8 +122,11 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
   - [x] **Expenses for a service** (2026-12-04): an expense can link to one of the vehicle's services, picked the
         same way for a Servicing line; the service history has a Cost column.
   - [ ] Keep the invoice's PDF with the expense (with the PDF uploads below).
-  - [ ] Expenses in the dashboard's spending charts, next to fuel, with a breakdown by category.
-  - [ ] Pence per mile and cost per year as the total cost of ownership: fuel, expenses and the insurance share.
+  - [x] **Cost of ownership on the dashboard** (2026-12-04): fuel, maintenance (servicing, repairs, tyres,
+        disposables, other) and annual costs (MOT, tax, breakdown cover and the insurance share, spread over what they
+        cover) in the spending card's bars (with a choice of vehicle), year on year and table. Parking & tolls and
+        Cleaning dropped as categories; a tax line covers 12, 6 or 1 months.
+  - [ ] Pence per mile from the cost of ownership, on the dashboard and vehicle cards.
   - [ ] Expense mileages as odometer readings for the mileage estimates and trend.
 - [x] **Insurance policies.** Record each vehicle's policies: insurer, policy number, cover (comprehensive, third
       party…), start and end dates, cost, excess, named drivers and notes (optionally the policy documents, kept on the
@@ -166,7 +169,7 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
       the station pages' price data.
 - [x] **Fuel spending on the dashboard:** spend each month (last 12 months) or year (all time), stacked by vehicle, and
       a year-on-year chart of each year's running total, with a table of yearly totals and the change on the year before
-      (this year against last year to the same day). Running costs can join it once they're recorded.
+      (this year against last year to the same day). Now the cost of ownership (above).
 - [x] **Installable on a phone (PWA):** a manifest and icons so it opens like an app from the home screen. *Done
       2026-10-24: favicon (tabs), Apple touch icon, `site.webmanifest` (`standalone`, "Vehicles"); no service worker, as it
       needs the server anyway.*

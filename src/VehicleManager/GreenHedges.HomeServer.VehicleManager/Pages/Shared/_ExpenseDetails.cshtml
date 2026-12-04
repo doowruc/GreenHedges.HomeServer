@@ -37,7 +37,7 @@
                                 <tr>
                                     <td>@l.Kind</td>
                                     <td>@ExpenseView.CategoryName(l.Category)</td>
-                                    <td>@l.Description@if (l.PartNumber is { } part) { <div class="text-muted small">@part</div> }</td>
+                                    <td>@l.Description@if (l.PartNumber is { } part) { <div class="text-muted small">@part</div> }@if (l.CoversMonths is { } months) { <div class="text-muted small">Covers @(months == 1 ? "1 month" : $"{months} months")</div> }</td>
                                     <td class="text-end">@l.Quantity.ToString("0.##")</td>
                                     <td class="text-end">@l.Net.ToString("C")</td>
                                     <td class="text-end">@l.Vat.ToString("C")</td>

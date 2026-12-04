@@ -47,6 +47,9 @@ public class ExpenseInput : IValidatableObject
         if (Lines.Count == 0) yield return new ValidationResult("Add at least one line.");
         if (MileageEstimated && Mileage is null)
             yield return new ValidationResult("An estimated mileage needs a mileage.", [nameof(Mileage)]);
+        for (var i = 0; i < Lines.Count; i++)
+            if (Lines[i].Category == ExpenseCategory.Tax && Lines[i].CoversMonths is { } months && !ExpenseLine.CoversMonthsChoices.Contains(months))
+                yield return new ValidationResult("Choose 12, 6 or 1 months.", [$"{nameof(Lines)}[{i}].{nameof(ExpenseLineInput.CoversMonths)}"]);
     }
 
     /// <summary>The form for an expense, its lines in order.</summary>
@@ -57,7 +60,7 @@ public class ExpenseInput : IValidatableObject
         Lines = x.Lines.OrderBy(l => l.Sequence).Select(l => new ExpenseLineInput
         {
             Kind = l.Kind, Category = l.Category, Description = l.Description, PartNumber = l.PartNumber,
-            Quantity = l.Quantity, Net = l.Net, Vat = l.Vat
+            Quantity = l.Quantity, Net = l.Net, Vat = l.Vat, CoversMonths = l.CoversMonths
         }).ToList()
     };
 

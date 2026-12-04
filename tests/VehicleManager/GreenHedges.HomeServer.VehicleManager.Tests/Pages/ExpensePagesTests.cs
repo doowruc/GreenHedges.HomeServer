@@ -91,7 +91,8 @@ public class ExpensePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         Assert.Contains("name=\"Expense.Lines[0].Description\"", form.Html);
         Assert.DoesNotContain("name=\"Expense.Lines[1].Description\"", form.Html);
         Assert.Contains("data-suppliers=\"[&quot;Main Dealer&quot;,&quot;Test Motors&quot;]\"", form.Html);
-        Assert.Contains("<option value=\"ParkingAndTolls\">Parking &amp; tolls</option>", form.Html);
+        Assert.Contains("<option value=\"Disposables\">Disposables</option>", form.Html);
+        Assert.DoesNotContain("ParkingAndTolls", form.Html);
     }
 
     [DatabaseFact]
@@ -455,6 +456,32 @@ public class ExpensePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         await using var check = Db();
         Assert.False(await check.Expenses.AnyAsync());
         Assert.False(await check.ServiceRecords.AnyAsync());
+    }
+
+    [DatabaseFact]
+    public async Task A_tax_line_keeps_how_long_it_covers_and_other_lines_dont()
+    {
+        var id = await AddVehicleAsync();
+        var client = app.ClientFor(UserId);
+        var fields = Invoice();
+        fields["Expense.Lines[0].Category"] = "Tax";
+        fields["Expense.Lines[0].CoversMonths"] = "1";
+        fields["Expense.Lines[1].CoversMonths"] = "6";   // hidden on a repair line, so ignored
+        var added = await AddExpenseAsync(client, id, fields);
+        Assert.True(added.Status == HttpStatusCode.Redirect, added.Errors);
+
+        await using (var db = Db())
+            Assert.Equal([(int?)1, null, null], await db.ExpenseLines.OrderBy(l => l.Sequence).Select(l => l.CoversMonths).ToListAsync());
+
+        int expenseId;
+        await using (var db = Db()) expenseId = (await db.Expenses.SingleAsync()).Id;
+        var edit = await client.GetAsync($"/Vehicles/{id}/Expenses/Edit/{expenseId}");
+        Assert.Matches(@"<option value=""1"" selected=""selected"">1 month</option>", edit.Html);
+        Assert.Contains("Covers 1 month", Flat((await client.GetAsync($"/Vehicles/Details/{id}?tab=expenses")).Text));
+
+        var bad = await client.PostFormAsync($"/Vehicles/{id}/Expenses/Edit/{expenseId}", edit, new() { ["Expense.Lines[0].CoversMonths"] = "3" });
+        Assert.Equal(HttpStatusCode.OK, bad.Status);
+        Assert.Contains("Choose 12, 6 or 1 months.", bad.Text);
     }
 
     [DatabaseFact]

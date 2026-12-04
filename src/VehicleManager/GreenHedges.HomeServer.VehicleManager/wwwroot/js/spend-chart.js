@@ -1,7 +1,7 @@
-// The dashboard's fuel spending charts.
-// <canvas data-spend-chart='{"labels":["Nov 25",…],"vehicles":[{"name":"Ford Focus","colour":0,"amounts":[75.5,…]},…]}'>:
-// bars of spend per period (month or year), stacked by vehicle. "colour" indexes the palette, so a vehicle has the same
-// colour in every chart.
+// The dashboard's cost of ownership charts.
+// <canvas data-spend-chart='{"labels":["Nov 25",…],"vehicles":[{"id":3,"fuel":[75.5,…],"maintenance":[…],"annual":[…]},…]}'>:
+// bars of cost per period (month or year), stacked as fuel, maintenance and annual costs, for all vehicles or the one
+// chosen in <select id="spend-vehicle"> (its value a vehicle id, or empty for all).
 // <canvas data-spend-trend='[{"year":2026,"cumulative":[30.5,…,null,null]},…]'> (newest first): the running total through
 // each year, January to December, one line per year; this year bold, last year beside it, earlier years faint.
 // Needs Chart.js first. Charts in a hidden period block are sized when it's shown (Chart.js watches the canvas's size).
@@ -22,34 +22,47 @@
 
     const yAxis = { beginAtZero: true, ticks: { callback: v => pounds.format(v) } };
 
+    const groups = [
+        { key: 'fuel', label: 'Fuel', colour: palette[0] },
+        { key: 'maintenance', label: 'Maintenance', colour: palette[1] },
+        { key: 'annual', label: 'Annual (MOT, tax, insurance)', colour: palette[2] }
+    ];
+    const vehicleChoice = document.getElementById('spend-vehicle');
+    // Each group's amounts per period, added up over the chosen vehicle(s).
+    const amounts = (spend, key) => spend.labels.map((_, i) => spend.vehicles
+        .filter(v => !vehicleChoice?.value || String(v.id) === vehicleChoice.value)
+        .reduce((sum, v) => sum + v[key][i], 0));
+
     const bars = [...document.querySelectorAll('canvas[data-spend-chart]')].map(canvas => {
         const spend = JSON.parse(canvas.dataset.spendChart);
-        return new Chart(canvas, {
+        const chart = new Chart(canvas, {
             type: 'bar',
             data: {
                 labels: spend.labels,
-                datasets: spend.vehicles.map(v => ({
-                    label: v.name, data: v.amounts, backgroundColor: palette[v.colour % palette.length], borderRadius: 2
-                }))
+                datasets: groups.map(g => ({ label: g.label, data: amounts(spend, g.key), backgroundColor: g.colour, borderRadius: 2 }))
             },
             options: {
                 // Fill .chart-box's height rather than a fixed width:height ratio, which left it very short on phones.
                 maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { display: spend.vehicles.length > 1 },
                     tooltip: {
-                        // Only the vehicles that had fill-ups, then the total.
-                        filter: item => item.parsed.y > 0,
+                        // Only the groups with a cost, then the total.
+                        filter: item => item.parsed.y !== 0,
                         callbacks: {
                             label: item => `${item.dataset.label}: ${pence.format(item.parsed.y)}`,
-                            footer: items => spend.vehicles.length > 1 ? `Total: ${pence.format(items.reduce((sum, i) => sum + i.parsed.y, 0))}` : ''
+                            footer: items => `Total: ${pence.format(items.reduce((sum, i) => sum + i.parsed.y, 0))}`
                         }
                     }
                 },
                 scales: { x: { stacked: true, grid: { display: false } }, y: { ...yAxis, stacked: true } }
             }
         });
+        vehicleChoice?.addEventListener('change', () => {
+            chart.data.datasets.forEach((d, i) => { d.data = amounts(spend, groups[i].key); });
+            chart.update();
+        });
+        return chart;
     });
 
     const trends = [...document.querySelectorAll('canvas[data-spend-trend]')].map(canvas => {

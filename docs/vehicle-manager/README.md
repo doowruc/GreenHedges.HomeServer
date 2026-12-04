@@ -242,11 +242,13 @@ one, doesn't change them; editing the latest one's date or mileage works them ou
 time: date, supplier or garage (suggested from those used before, including service garages), optional invoice number,
 mileage (optional, as invoices often leave it out, with the same **Estimate** button as services) and notes. Each has
 one or more **lines**, in the invoice's order: kind (labour, part or fee), category (MOT, servicing, repair, tyres,
-tax, parking & tolls, breakdown cover, cleaning or other), description, optional part number, quantity, net amount
+disposables such as wipers and washer fluid, tax, breakdown cover or other), description, optional part number, quantity, net amount
 and VAT. The net amount is the line's total before VAT, as printed (not a unit price), and the VAT is as printed too
 (it's rounded line by line, and an MOT has none); **20%** fills it in from the net amount. The form shows the
 running net, VAT and total, to check against the invoice. So a garage bill for an MOT and new brakes is one expense
-with an MOT labour line, a repair labour line and a part line per part; a parking ticket is one fee line. The
+with an MOT labour line, a repair labour line and a part line per part; a year's tax is one fee line. A tax line
+also says how long it **covers** (12, 6 or 1 months: a monthly direct debit is a line a month). Parking, tolls and
+cleaning aren't categories: they're the cost of using a vehicle, not of having it. The
 Expenses tab lists them (sortable and searchable, with the last 12 months / all time switch and their total), and
 each one's description opens all its lines. Insurance isn't a category: premiums are on the policies.
 
@@ -314,8 +316,15 @@ Merging a fuel brand moves its stations to the other brand, combining any with t
 | Pence per mile | total cost ÷ trip miles |
 | Average MPG | total miles ÷ total gallons (weighted, not an average of averages) |
 
-**Dashboard** – a **Coming up** list of anything due within 30 days (or overdue), then one card per
-vehicle with its due dates, 12-month MPG, spend, odometer and last fill-up.
+**Dashboard** – a **Coming up** list of anything due within 30 days (or overdue), the **cost of ownership**, then one
+card per vehicle with its due dates, 12-month MPG, spend, odometer and last fill-up. Cost of ownership is three
+things: **fuel** (fill-ups), **maintenance** (expense lines for servicing, repairs, tyres, disposables and other) and
+**annual** costs (MOT, tax and breakdown cover lines, and each vehicle's share of its insurance). Annual costs are
+spread over what they cover, by day: insurance over the policy, a tax line over its months, MOT and breakdown cover
+over the year from the invoice, and only the part up to today counts. Its bars show each month (last 12 months) or
+year (all time) stacked by the three, for all vehicles or the one chosen; a year-on-year chart shows each year's
+running total, and a table each year's fuel, maintenance, annual and total, with the change on the year before (this
+year against last year to the same day).
 **Vehicle page** – due dates (coloured by how soon they are), then tabs: **Fuel** (last-12-months / all-time stats, an MPG and fuel-price chart, and the full log),
 **Services** (the service history), **Expenses**, **MOT** (with the DVSA set up) and **Insurance** (the policies that covered it, its cost chart, and its values, to edit or delete).
 The address bar follows the tab (`?tab=insurance`), so a refresh stays on it.

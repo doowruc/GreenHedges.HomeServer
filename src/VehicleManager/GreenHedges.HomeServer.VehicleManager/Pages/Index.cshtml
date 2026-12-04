@@ -38,33 +38,46 @@ else
     if (Model.Years.Count > 0)
     {
         <div class="card shadow-sm mb-3" id="spending">
-            <div class="card-header bg-body fw-semibold"><i class="bi bi-currency-pound me-2"></i>Fuel spending</div>
+            <div class="card-header bg-body d-flex flex-wrap align-items-center gap-2">
+                <span class="fw-semibold me-auto"><i class="bi bi-currency-pound me-2"></i>Cost of ownership</span>
+                @if (Model.SpendVehicles.Count > 1)
+                {
+                    @* Which vehicles the bars add up (spend-chart.js); the year on year and the table are all of them. *@
+                    <select id="spend-vehicle" class="form-select form-select-sm w-auto" aria-label="Vehicle for the cost charts">
+                        <option value="">All vehicles</option>
+                        @foreach (var (id, name) in Model.SpendVehicles) { <option value="@id">@name</option> }
+                    </select>
+                }
+            </div>
             <div class="card-body">
                 <div class="row g-4">
                     <div class="col-lg-6">
                         <div class="period-stats" data-period="12m">
                             <h2 class="h6 text-muted">Each month</h2>
-                            <div class="chart-box"><canvas data-spend-chart="@Model.MonthlySpendJson" role="img" aria-label="Fuel spend each month for the last 12 months"></canvas></div>
+                            <div class="chart-box"><canvas data-spend-chart="@Model.MonthlySpendJson" role="img" aria-label="Cost of ownership each month for the last 12 months: fuel, maintenance and annual costs"></canvas></div>
                         </div>
                         <div class="period-stats" data-period="all">
                             <h2 class="h6 text-muted">Each year</h2>
-                            <div class="chart-box"><canvas data-spend-chart="@Model.YearlySpendJson" role="img" aria-label="Fuel spend each year"></canvas></div>
+                            <div class="chart-box"><canvas data-spend-chart="@Model.YearlySpendJson" role="img" aria-label="Cost of ownership each year: fuel, maintenance and annual costs"></canvas></div>
                         </div>
                     </div>
                     <div class="col-lg-6">
                         <h2 class="h6 text-muted">Year on year</h2>
-                        <div class="chart-box"><canvas data-spend-trend="@Model.YearOnYearJson" role="img" aria-label="Running total of fuel spend through each year"></canvas></div>
+                        <div class="chart-box"><canvas data-spend-trend="@Model.YearOnYearJson" role="img" aria-label="Running total of the cost of ownership through each year"></canvas></div>
                     </div>
                 </div>
                 <div class="table-responsive mt-3">
                     <table class="table table-sm table-data mb-0 w-auto">
-                        <thead class="table-head"><tr><th>Year</th><th class="text-end">Spent</th><th class="text-end">Change</th><th class="text-end">Fill-Ups</th></tr></thead>
+                        <thead class="table-head"><tr><th>Year</th><th class="text-end">Fuel</th><th class="text-end">Maintenance</th><th class="text-end" title="MOT, tax, breakdown cover and insurance, spread over what they cover">Annual</th><th class="text-end">Total</th><th class="text-end">Change</th><th class="text-end">Fill-Ups</th></tr></thead>
                         <tbody>
                         @foreach (var y in Model.Years)
                         {
                             <tr>
                                 <td>@y.Year@if (y.ToDate is { } to) { <span class="text-muted small ms-1">to @to.ToString("d MMM")</span> }</td>
-                                <td class="text-end">@y.Total.ToString("C0")</td>
+                                <td class="text-end">@y.Fuel.ToString("C0")</td>
+                                <td class="text-end">@y.Maintenance.ToString("C0")</td>
+                                <td class="text-end">@y.Annual.ToString("C0")</td>
+                                <td class="text-end fw-semibold">@y.Total.ToString("C0")</td>
                                 <td class="text-end @(y.Change > 0 ? "text-danger" : y.Change < 0 ? "text-success" : null)"
                                     title="@(y.ToDate is { } d ? $"Against {y.Year - 1} up to {d:d MMM}" : null)">@(y.Change?.ToString("+0%;−0%;0%") ?? "–")</td>
                                 <td class="text-end">@y.FillUps</td>

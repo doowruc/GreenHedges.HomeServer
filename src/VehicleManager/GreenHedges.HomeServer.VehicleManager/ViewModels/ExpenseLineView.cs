@@ -11,5 +11,6 @@ public class ExpenseLineView
     public decimal Quantity { get; init; }
     public decimal Net { get; init; }
     public decimal Vat { get; init; }
+    public int? CoversMonths { get; init; }
     public decimal Total => Net + Vat;
 }
