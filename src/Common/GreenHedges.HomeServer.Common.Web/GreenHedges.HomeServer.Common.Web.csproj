@@ -1,6 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
-  <!-- What the web apps (Vehicle Manager, Pay & Pensions) share: Auth0 sign-in for allowed emails, per-user data with
+  <!-- What the web apps share: Auth0 sign-in for allowed emails, per-user data with
        audit columns on SQL Server, the nightly SQL Server backup for Common's BackupService, and OpenTelemetry. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

@@ -106,6 +106,7 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
   Backups/     SqlServerBackupSource + SqlServerBackupOptions: the nightly SQL Server backup for Common's BackupService
   Hosting/     WebAppHosting: RequiredSetting, AddForwardedHeaders (behind Caddy), AddLastingDataProtection;
                WebAppTelemetry: OpenTelemetry over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set
+  wwwroot/     tooltips.js + tooltips.css: every title="…" a Bootstrap tooltip, marked (root CLAUDE.md, "Web apps' pages")
 ```
 
 ## Conventions and how things work

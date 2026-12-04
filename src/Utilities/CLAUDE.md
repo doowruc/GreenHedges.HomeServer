@@ -84,8 +84,7 @@ GreenHedges.HomeServer.Utilities/
                with Read statements again and the add-a-rate and add-a-tariff forms; Rate at /Tariffs/Rates/{id} and
                Tariff at /Tariffs/Tariff/{id} to edit or delete one; RateRules), Account/* (sign in/out),
                Shared/ (layout)
-  wwwroot/     css/site.css, js/color-mode.js (light/dark/system, as Vehicle Manager), js/tooltips.js (every
-               title="…" becomes a Bootstrap tooltip: pages just write title), js/utility-chart.js (Chart.js
+  wwwroot/     css/site.css, js/color-mode.js (light/dark/system, as Vehicle Manager), js/utility-chart.js (Chart.js
                4.4.4 from jsDelivr, as the other web apps: the utility page's chart, a tick a year), favicon.svg/.ico + icons/ +
                site.webmanifest (made by ../make-icons.py from Bootstrap Icons' speedometer2 on the navbar's dark
                grey; re-run it to change them: needs rsvg-convert, brew install librsvg)

@@ -138,10 +138,10 @@
                         <tbody class="amount">
                         @foreach (var p in periods)
                         {
-                            <tr title="@Source(p)">
+                            <tr>
                                 <td class="text-nowrap">@BillsFormat.Date(p.From)</td>
                                 <td class="text-nowrap">@Until(p)</td>
-                                <td class="text-end">@p.Value.ToString("0.###")@if (p.Entered) {<span class="badge text-bg-info ms-1">Entered</span>}@if (p.Carried) {<span class="badge text-bg-secondary ms-1">Carried on</span>}</td>
+                                <td class="text-end"><span title="@Source(p)">@p.Value.ToString("0.###")</span>@if (p.Entered) {<span class="badge text-bg-info ms-1">Entered</span>}@if (p.Carried) {<span class="badge text-bg-secondary ms-1">Carried on</span>}</td>
                             </tr>
                         }
                         </tbody>
