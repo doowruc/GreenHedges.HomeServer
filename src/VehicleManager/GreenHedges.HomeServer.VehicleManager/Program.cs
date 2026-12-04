@@ -51,9 +51,12 @@ builder.Services.AddScoped<FuelStops>();
 builder.Services.AddScoped<FuelBrandList>();
 builder.Services.AddScoped<FuelStationList>();
 // Azure SQL Database (see README). Retries cover Azure's brief transient faults, and a serverless
-// database waking up from auto-pause.
+// database waking up from auto-pause. A query loading two or more collections (an insurance policy's vehicles and
+// drivers) runs as one query per collection, rather than one whose rows multiply the collections together; saying so
+// also stops EF Core logging a warning each time it compiles one.
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(RequiredSetting("ConnectionStrings:VehicleManager"), sql => sql.EnableRetryOnFailure()));
+    options.UseSqlServer(RequiredSetting("ConnectionStrings:VehicleManager"),
+        sql => sql.EnableRetryOnFailure().UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 builder.Services.AddScoped<FuelStatsService>();
 builder.Services.AddScoped<FuelImportService>();
 builder.Services.AddScoped<BackupService>();

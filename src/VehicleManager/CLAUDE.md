@@ -117,6 +117,8 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
 - `DatabaseMigrator` (Common.Web) runs at startup (`db.MigrateDatabase(logger)` in `Program.cs`) and applies pending migrations. The migrations were restarted for SQL Server (`InitialCreate`); the SQLite-era ones are gone.
 - My real data lives in the Azure SQL database: never drop, recreate or bulk-change it. Tests use their own throwaway database (`TestDatabase`), never it.
 - `EnableRetryOnFailure` is on, so explicit transactions must run inside `db.Database.CreateExecutionStrategy().ExecuteAsync(...)` (see `ExistingDataClaim`).
+- Queries loading two or more collections run split (`UseQuerySplittingBehavior(SplitQuery)` in `Program.cs`), so EF Core
+  doesn't log its MultipleCollectionIncludeWarning; `HostingTests` checks it on the insurance policy projection.
 
 **Audit columns** (every table, via Common.Web's `AuditedEntity` and `AuditedDbContext`)
 - `AddedDate`, `AddedBy`, `ModifiedDate`, `ModifiedBy` are set in `AppDbContext.SaveChanges` (UTC; user = Auth0 id). Added values can't be changed after insert. Bulk `ExecuteUpdate` bypasses `SaveChanges`, so set `ModifiedDate`/`ModifiedBy` explicitly there.
