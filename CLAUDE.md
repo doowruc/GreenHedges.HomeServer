@@ -27,6 +27,8 @@ Rules for every web app's pages (each app's `CLAUDE.md` has the rest of its fron
   turns it into a Bootstrap tooltip, never the browser's own, and marks what has one: text gets `has-tip` (a dotted
   underline and the help cursor), an icon `has-tip-icon` (the help cursor). Links, buttons and form controls aren't
   marked; their tooltip just names them. Elements added later (a cloned form row) get theirs too.
+- Hover text adds something the text doesn't already say (how a figure was worked out, what an abbreviation means,
+  what an icon button does); leave the title off rather than repeat what's showing.
 - Put the title on the text it explains, not on a block around it (a card, a table row), or the whole block is
   underlined. A dropdown's toggle keeps the browser's title (Bootstrap can't put a tooltip on it).
 - Shared front-end files live once in Common.Web's `wwwroot/` (a Razor class library), not copied into each app.
