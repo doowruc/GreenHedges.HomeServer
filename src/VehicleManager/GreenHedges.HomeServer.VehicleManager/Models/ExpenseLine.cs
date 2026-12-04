@@ -32,4 +32,13 @@ public class ExpenseLine : AuditedEntity
     public decimal Quantity { get; set; } = 1;
     public decimal Net { get; set; }
     public decimal Vat { get; set; }
+
+    /// <summary>
+    /// How many months a <see cref="ExpenseCategory.Tax"/> payment covers: 12, 6 or 1 (a monthly direct debit). Null
+    /// for other lines (an MOT or breakdown cover is a year). Cost of ownership spreads the line over that time.
+    /// </summary>
+    public int? CoversMonths { get; set; }
+
+    /// <summary>The choices for <see cref="CoversMonths"/>, longest first.</summary>
+    public static readonly int[] CoversMonthsChoices = [12, 6, 1];
 }

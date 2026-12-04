@@ -288,6 +288,30 @@ public class BackupFileTests
         Assert.Contains("Expense 11's service (98) isn't in the backup.", error);
     }
 
+    private static BackupFile WithLine(ExpenseCategory category, int? covers) => Sample(b => b with
+    {
+        Expenses = [new() { Id = 10, VehicleId = 2, Date = new DateOnly(2026, 5, 1), Supplier = "Shop" }],
+        ExpenseLines = [new() { ExpenseId = 10, Sequence = 1, Kind = ExpenseLineKind.Fee, Category = category, Description = "Line", Quantity = 1, Net = 10, CoversMonths = covers }]
+    });
+
+    [Theory]
+    [InlineData("ParkingAndTolls")]
+    [InlineData("Cleaning")]
+    public void Reads_a_dropped_category_as_Other(string name)
+    {
+        var json = Json(WithLine(ExpenseCategory.Repair, null)).Replace("\"category\": \"Repair\"", $"\"category\": \"{name}\"");
+        Assert.Equal(ExpenseCategory.Other, Read(json).ExpenseLines.Single().Category);
+    }
+
+    [Fact]
+    public void Only_a_tax_line_covers_months_and_only_12_6_or_1()
+    {
+        Assert.Null(Read(Json(WithLine(ExpenseCategory.Tax, null))).ExpenseLines.Single().CoversMonths);   // older backups: 12 on restore
+        Assert.Equal(6, Read(Json(WithLine(ExpenseCategory.Tax, 6))).ExpenseLines.Single().CoversMonths);
+        Assert.Contains("Expense 10's line 1 covers 3 months", ReadError(WithLine(ExpenseCategory.Tax, 3)));
+        Assert.Contains("Expense 10's line 1 covers 12 months", ReadError(WithLine(ExpenseCategory.Repair, 12)));
+    }
+
     private static InsurancePolicyBackup Policy(int ownerId = 1) => new()
     {
         Id = 8, OwnerId = ownerId, StartDate = new DateTime(2026, 11, 5, 14, 32, 0), EndDate = new DateTime(2027, 11, 4, 23, 59, 0),

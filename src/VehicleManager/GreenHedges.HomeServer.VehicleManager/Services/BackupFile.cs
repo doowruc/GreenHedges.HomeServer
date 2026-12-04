@@ -257,6 +257,9 @@ public sealed record BackupFile
             if (l.Quantity is <= 0 or >= 1_000_000) errors.Add($"Expense {l.ExpenseId}'s line {l.Sequence} quantity ({l.Quantity}) isn't a quantity.");
             if (l.Net is <= -100_000_000 or >= 100_000_000 || l.Vat is <= -100_000_000 or >= 100_000_000)
                 errors.Add($"Expense {l.ExpenseId}'s line {l.Sequence} has an amount that isn't an amount.");
+            // A tax line without it (from before it was added) covers 12 months.
+            if (l.CoversMonths is { } months && (l.Category != ExpenseCategory.Tax || !ExpenseLine.CoversMonthsChoices.Contains(months)))
+                errors.Add($"Expense {l.ExpenseId}'s line {l.Sequence} covers {months} months: a tax line covers 12, 6 or 1, and other lines none.");
         }
         Unique(ExpenseLines, l => $"{l.ExpenseId}|{l.Sequence}", l => $"Expense {l.ExpenseId} has more than one line {l.Sequence}.", errors);
 

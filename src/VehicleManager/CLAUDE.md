@@ -78,7 +78,7 @@ GreenHedges.HomeServer.VehicleManager/
                SentReminder (+ DueDateKind), MotTest (+ MotDefect), IFuelPlace
   ViewModels/  What pages use: *View (output, with calculated figures) and *Input (form/import input)
   Data/        AppDbContext (per-user query filters), DesignTimeDbContextFactory, Migrations/
-  Services/    FuelStatsService (summaries), SpendStats (dashboard spend by month/year and vehicle, year on year), FuelImportService (ClosedXML .xlsx import), FuelCalculations,
+  Services/    FuelStatsService (summaries), CostOfOwnership + Cost (fill-ups, expense lines and insurance shares as costs spread over days, by group), CostStats (dashboard cost by month/year, vehicle and group, year on year), FuelImportService (ClosedXML .xlsx import), FuelCalculations,
                ExistingDataClaim, FuelStops (typed names → stops),
                BackupFile (backup JSON format: read/validate/write) + BackupService (create, restore, record),
                Reminders (when to remind; pure) + ReminderEmailer + ScheduledReminders (Coravel, each morning),
@@ -91,7 +91,7 @@ GreenHedges.HomeServer.VehicleManager/
   wwwroot/     css/site.css, js/color-mode.js, js/period-toggle.js, js/data-table.js (DataTables setup), js/typeahead.js (dropdown suggestions), js/mileage-estimate.js (the service and expense forms' Estimate button),
                js/price-chart.js (station price charts), js/mileage-chart.js (mileage over time: vehicle Services and MOT tabs),
                js/premium-chart.js (insurance cost per vehicle over time, actual or per year: Insurance page, vehicle Insurance tab),
-               js/spend-chart.js (dashboard fuel spending charts), favicon.svg/.ico + icons/ + site.webmanifest (made by
+               js/spend-chart.js (dashboard cost of ownership charts), favicon.svg/.ico + icons/ + site.webmanifest (made by
                ../make-icons.py: Bootstrap Icons' car on the navbar's dark grey; re-run it to change them)
   Monitoring/  AppHealth (database probes and job runs; the heartbeat source), VehicleManagerAlertMonitor (the alert rules),
                VehicleManagerAlertOptions, ScheduledJob, JobRun (the database probe is Common.Web's)
@@ -222,6 +222,12 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
   and a test is on the date or up to 14 days before, until changed by hand. The MOT tab lists each test's expenses
   (`MotTestView.Expenses`, with `ExpenseView.MotTotal`/`OtherTotal`); the backup has `ExpenseBackup.MotTestId`,
   checked to be the same vehicle's test.
+- Categories: no Parking & tolls or Cleaning (dropped: cost of using a vehicle, not having one; the migration made any
+  lines Other, and `ExpenseCategoryBackupConverter` reads them from old backups as Other). A Tax line has
+  `CoversMonths` (12, 6 or 1; 12 when an old backup has none); other lines have none.
+- Cost of ownership (dashboard): `Cost.GroupFor` puts MOT, Tax and BreakdownCover in Annual, the rest in Maintenance;
+  fill-ups are Fuel. `CostOfOwnership.Costs` spreads annual lines over 12 months (a tax line over its months) and each
+  insurance period's `InsuranceCosts.Share` over its dates; `CostStats` sums the parts in each period up to today.
 - Services the same way (`Expense.ServiceRecordId`, `ClientSetNull`; `ServiceOption`; the form's shared `linkPicker`
   script picks one for a Servicing line, and a service's estimated mileage fills in as estimated). The service Delete
   page unlinks its expenses and deletes it in one transaction (inside the execution strategy), and says the expenses

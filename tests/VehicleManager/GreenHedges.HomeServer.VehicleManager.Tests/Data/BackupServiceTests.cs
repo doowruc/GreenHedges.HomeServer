@@ -58,8 +58,8 @@ public class BackupServiceTests : DatabaseTest
         });
         vehicle.Expenses.Add(new Expense
         {
-            Date = new DateOnly(2026, 4, 1), Supplier = "City Parking",
-            Lines = [new() { Sequence = 1, Kind = ExpenseLineKind.Fee, Category = ExpenseCategory.ParkingAndTolls, Description = "Day ticket", Quantity = 1.5m, Net = 9.50m }]
+            Date = new DateOnly(2026, 4, 1), Supplier = "DVLA",
+            Lines = [new() { Sequence = 1, Kind = ExpenseLineKind.Fee, Category = ExpenseCategory.Tax, Description = "Vehicle tax", Quantity = 1.5m, Net = 97.50m, CoversMonths = 6 }]
         });
         vehicle.Valuations.Add(new VehicleValuation
         {
@@ -95,7 +95,7 @@ public class BackupServiceTests : DatabaseTest
         .. await db.FuelEntryStops.Select(s => $"stop {s.FuelEntry!.Date} {s.Sequence} {s.FuelStation!.FuelBrand!.Name}@{s.FuelStation.Name}").ToListAsync(),
         .. await db.ServiceRecords.Select(s => $"service {s.Vehicle!.RegistrationNumber} {s.Date} {s.Mileage} {s.Garage} {s.GarageLocation} previous={s.UnderPreviousOwner} estimated={s.MileageEstimated} {s.AddedBy} {s.AddedDate:O}").ToListAsync(),
         .. await db.Expenses.Select(x => $"expense {x.Vehicle!.RegistrationNumber} {x.Date} {x.Supplier} {x.InvoiceNumber} {x.Mileage} estimated={x.MileageEstimated} {x.Notes} mot={x.MotTest!.MotTestNumber} service={x.ServiceRecord!.Garage} {x.AddedBy} {x.AddedDate:O}").ToListAsync(),
-        .. await db.ExpenseLines.Select(l => $"expense line {l.Expense!.Supplier} {l.Sequence} {l.Kind} {l.Category} {l.Description} {l.PartNumber} {l.Quantity} {l.Net} {l.Vat} {l.AddedDate:O}").ToListAsync(),
+        .. await db.ExpenseLines.Select(l => $"expense line {l.Expense!.Supplier} {l.Sequence} {l.Kind} {l.Category} {l.Description} {l.PartNumber} {l.Quantity} {l.Net} {l.Vat} covers={l.CoversMonths} {l.AddedDate:O}").ToListAsync(),
         .. await db.VehicleValuations.Select(v => $"value {v.Vehicle!.RegistrationNumber} {v.Date} {v.Mileage} {v.Value} {v.Type} {v.Grade} {v.Source} {v.AddedBy} {v.AddedDate:O}").ToListAsync(),
         .. await db.InsurancePolicyVehicles.Select(v => $"insured {v.Vehicle!.RegistrationNumber} on {v.Policy!.PolicyNumber} {v.From:O} {v.To:O} {v.Adjustment} {v.AddedDate:O}").ToListAsync(),
         .. await db.InsurancePolicies.Select(p => $"policy {p.Owner!.Name} {p.StartDate:O} {p.EndDate:O} {p.Provider} {p.PolicyNumber} {p.Cover} " +

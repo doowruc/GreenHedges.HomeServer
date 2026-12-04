@@ -30,6 +30,10 @@ public class ExpenseLineInput
     [Display(Name = "VAT (£)")]
     public decimal? Vat { get; set; }
 
+    /// <summary>For a Tax line: how many months it covers (12 if not given). Ignored for other lines.</summary>
+    [Display(Name = "Covers")]
+    public int? CoversMonths { get; set; }
+
     /// <summary>Copies the fields across, tidying the text. Call only once the input is valid.</summary>
     public void ApplyTo(ExpenseLine line)
     {
@@ -40,5 +44,6 @@ public class ExpenseLineInput
         line.Quantity = Quantity!.Value;
         line.Net = Net!.Value;
         line.Vat = Vat ?? 0;
+        line.CoversMonths = Category == ExpenseCategory.Tax ? CoversMonths ?? 12 : null;
     }
 }

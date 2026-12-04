@@ -16,12 +16,18 @@ public class IndexModel(AppDbContext db, FuelStatsService stats) : PageModel
     /// <summary>Due dates within <see cref="Reminders.SoonDays"/> days, or overdue, for every vehicle, soonest first.</summary>
     public List<DueDateView> ComingUp { get; private set; } = [];
 
-    /// <summary>Fuel spend charts (wwwroot/js/spend-chart.js): the last 12 months by month, and all time by year.</summary>
+    /// <summary>
+    /// Cost of ownership charts (wwwroot/js/spend-chart.js): the last 12 months by month, and all time by year, each
+    /// by vehicle and group (fuel, maintenance, annual).
+    /// </summary>
     public string? MonthlySpendJson { get; private set; }
     public string? YearlySpendJson { get; private set; }
 
-    /// <summary>Each year's spend, newest first: the year-on-year chart (<see cref="YearOnYearJson"/>) and table.</summary>
-    public List<YearSpend> Years { get; private set; } = [];
+    /// <summary>The vehicles with costs, for the charts' vehicle choice: id and name.</summary>
+    public List<(int Id, string Name)> SpendVehicles { get; private set; } = [];
+
+    /// <summary>Each year's cost of ownership, newest first: the year-on-year chart (<see cref="YearOnYearJson"/>) and table.</summary>
+    public List<YearCost> Years { get; private set; } = [];
     public string? YearOnYearJson { get; private set; }
 
     public async Task OnGetAsync()
@@ -55,21 +61,28 @@ public class IndexModel(AppDbContext db, FuelStatsService stats) : PageModel
             .OrderByDescending(c => c.Last?.Date)
             .ToList();
 
-        Years = SpendStats.Years(entries.SelectMany(e => e), today);
+        var expenseLines = await db.ExpenseLines
+            .Select(l => new CostOfOwnership.ExpenseLineCost(l.Expense!.VehicleId, l.Expense.Date, l.Category, l.Net + l.Vat, l.CoversMonths))
+            .ToListAsync();
+        var policies = await db.InsurancePolicies.Select(InsurancePolicyView.Projection).ToListAsync();
+        var costs = CostOfOwnership.Costs(entries.SelectMany(e => e), expenseLines, policies);
+
+        Years = CostStats.Years(costs, today);
         if (Years.Count > 0)
         {
-            // Every vehicle keeps its colour (an index into the script's palette) and name in both charts.
+            // Every vehicle keeps its name in both charts.
             var duplicateNames = vehicles.GroupBy(v => v.DisplayName).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
-            var series = vehicles.Select((v, i) => (v.Id, Colour: i, Name: duplicateNames.Contains(v.DisplayName) ? $"{v.DisplayName} ({v.RegistrationNumber})" : v.DisplayName))
-                .ToDictionary(v => v.Id);
+            var names = vehicles.ToDictionary(v => v.Id, v => duplicateNames.Contains(v.DisplayName) ? $"{v.DisplayName} ({v.RegistrationNumber})" : v.DisplayName);
             var ids = vehicles.Select(v => v.Id).ToList();
-            string Json(SpendBreakdown spend) => JsonSerializer.Serialize(new
+            string Json(CostBreakdown spend) => JsonSerializer.Serialize(new
             {
                 labels = spend.Labels,
-                vehicles = spend.Vehicles.Select(v => new { name = series[v.VehicleId].Name, colour = series[v.VehicleId].Colour, amounts = v.Amounts })
+                vehicles = spend.Vehicles.Select(v => new { id = v.VehicleId, fuel = v.Fuel, maintenance = v.Maintenance, annual = v.Annual })
             });
-            MonthlySpendJson = Json(SpendStats.Monthly(entries.SelectMany(e => e), ids, today));
-            YearlySpendJson = Json(SpendStats.Yearly(entries.SelectMany(e => e), ids, today));
+            var yearly = CostStats.Yearly(costs, ids, today);
+            MonthlySpendJson = Json(CostStats.Monthly(costs, ids, today));
+            YearlySpendJson = Json(yearly);
+            SpendVehicles = yearly.Vehicles.Select(v => (v.VehicleId, names[v.VehicleId])).ToList();
             YearOnYearJson = JsonSerializer.Serialize(Years.Select(y => new { year = y.Year, cumulative = y.Cumulative }));
         }
     }
