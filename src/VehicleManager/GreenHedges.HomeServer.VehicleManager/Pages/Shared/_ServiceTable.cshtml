@@ -5,7 +5,7 @@
     // A page with several of these tables (the period toggle's) passes all their services in "SizeColumnsFrom" so they match.
     var services = Model.ToList();
     var sizeFrom = (ViewData["SizeColumnsFrom"] as IEnumerable<ServiceRecordView> ?? services).ToList();
-    var widest = sizeFrom.Count == 0 ? [] : sizeFrom.DistinctBy(s => (s.GarageAndLocation, s.UnderPreviousOwner, s.MileageEstimated, s.LateText, s.MilesOverText))
+    var widest = sizeFrom.Count == 0 ? [] : sizeFrom.DistinctBy(s => (s.GarageAndLocation, s.UnderPreviousOwner, s.MileageEstimated, s.LateText, s.MilesOverText, string.Join(" ", s.Expenses.Select(x => x.Total.ToString("C")))))
         .Append(sizeFrom.MaxBy(s => s.Mileage.ToString("N0").Length)!)
         .Distinct().ToList();
 
@@ -22,6 +22,14 @@
                 @if (s.MileageEstimated) { <span class="badge text-bg-secondary" title="Not recorded at the service: estimated from the readings either side">Estimated mileage</span> }
                 @if (s.UnderPreviousOwner) { <span class="badge text-bg-secondary">Previous owner</span> }
             </td>
+            @* Each linked expense's total opens its lines (_ExpenseDetails, on the vehicle page). *@
+            <td class="text-end" data-order="@s.Cost">
+                @foreach (var x in s.Expenses)
+                {
+                    <a href="#" class="link-body-emphasis d-block" data-bs-toggle="modal" data-bs-target="#expense-@x.Id"
+                       title="@x.Supplier, @x.Date.ToString("dd/MM/yyyy"): see the lines">@x.Total.ToString("C")</a>
+                }
+            </td>
             <td class="text-end">
                 <a asp-page="/Vehicles/Services/Edit" asp-route-vehicleId="@s.VehicleId" asp-route-id="@s.Id" class="btn btn-sm btn-link p-0 me-2" title="Edit"><i class="bi bi-pencil"></i></a>
                 <a asp-page="/Vehicles/Services/Delete" asp-route-vehicleId="@s.VehicleId" asp-route-id="@s.Id" class="btn btn-sm btn-link p-0 text-danger" title="Delete"><i class="bi bi-trash"></i></a>
@@ -35,7 +43,7 @@
 <div class="table-responsive">
 <table class="table table-sm table-hover table-data align-middle mb-0">
     <thead class="table-head">
-        <tr><th>Date</th><th class="text-end">Mileage</th><th class="w-100">Garage</th><th>Notes</th><th data-orderable="false" data-searchable="false"></th></tr>
+        <tr><th>Date</th><th class="text-end">Mileage</th><th class="w-100">Garage</th><th>Notes</th><th class="text-end">Cost</th><th data-orderable="false" data-searchable="false"></th></tr>
     </thead>
     <tbody>
     @foreach (var s in services) { await Row(s); }

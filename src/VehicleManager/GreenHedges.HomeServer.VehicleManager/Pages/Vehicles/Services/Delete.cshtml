@@ -6,7 +6,7 @@
 <div class="card shadow-sm border-danger"><div class="card-body">
     <p>Delete the service for <strong>@Model.VehicleName</strong> on <strong>@Model.Service.Date.ToString("dd/MM/yyyy")</strong>
        at @Model.Service.Mileage.ToString("N0") miles@(Model.Service.MileageEstimated ? " (estimated)" : ""), by @(Model.Service.Garage)@(Model.Service.GarageLocation is { } at ? $" ({at})" : "")@(Model.Service.UnderPreviousOwner ? ", under a previous owner" : "")?</p>
-    <p class="text-muted small">The next service's due date and mileage won't change.</p>
+    <p class="text-muted small">The next service's due date and mileage won't change.@if (Model.Expenses > 0) { <text> Its @(Model.Expenses == 1 ? "expense stays" : $"{Model.Expenses} expenses stay"), without the link to it.</text> }</p>
     <form method="post">
         <button type="submit" class="btn btn-danger">Delete</button>
         <a asp-page="/Vehicles/Details" asp-route-id="@Model.VehicleId" asp-route-tab="@DetailsModel.ServicesTab" class="btn btn-outline-secondary">Cancel</a>

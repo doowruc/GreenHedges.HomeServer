@@ -45,5 +45,12 @@ public class Expense : AuditedEntity
     public int? MotTestId { get; set; }
     public MotTest? MotTest { get; set; }
 
+    /// <summary>
+    /// The service this was for (one of its vehicle's), if any; several expenses can share one. Cleared in code before
+    /// the service is deleted (the service Delete page; a restore deletes expenses first), for the same reason.
+    /// </summary>
+    public int? ServiceRecordId { get; set; }
+    public ServiceRecord? ServiceRecord { get; set; }
+
     public List<ExpenseLine> Lines { get; set; } = [];
 }

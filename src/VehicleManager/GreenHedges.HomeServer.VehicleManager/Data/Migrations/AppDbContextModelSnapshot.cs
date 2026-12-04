@@ -139,6 +139,9 @@ namespace GreenHedges.HomeServer.VehicleManager.Data.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<int?>("ServiceRecordId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Supplier")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -150,6 +153,8 @@ namespace GreenHedges.HomeServer.VehicleManager.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("MotTestId");
+
+                    b.HasIndex("ServiceRecordId");
 
                     b.HasIndex("VehicleId", "Date");
 
@@ -1188,6 +1193,10 @@ namespace GreenHedges.HomeServer.VehicleManager.Data.Migrations
                         .WithMany()
                         .HasForeignKey("MotTestId");
 
+                    b.HasOne("GreenHedges.HomeServer.VehicleManager.Models.ServiceRecord", "ServiceRecord")
+                        .WithMany()
+                        .HasForeignKey("ServiceRecordId");
+
                     b.HasOne("GreenHedges.HomeServer.VehicleManager.Models.Vehicle", "Vehicle")
                         .WithMany("Expenses")
                         .HasForeignKey("VehicleId")
@@ -1195,6 +1204,8 @@ namespace GreenHedges.HomeServer.VehicleManager.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("MotTest");
+
+                    b.Navigation("ServiceRecord");
 
                     b.Navigation("Vehicle");
                 });

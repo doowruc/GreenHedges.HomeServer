@@ -257,6 +257,10 @@ reading. The MOT tab then shows what each test cost, e.g. "Garage: MOT £50.00 �
 expense's lines, and the expense's lines say which MOT it was for. If the DVSA drops a test, its expenses stay,
 without the link.
 
+In the same way, an expense can be for one of the vehicle's **services** (the **Service** choice, picked for a
+Servicing line; a service's estimated mileage fills in as an estimate). The service history's **Cost** column shows
+each linked expense's total, which opens its lines. Deleting a service keeps its expenses, without the link.
+
 **Insurance** (**Insurance** in the navigation bar) – policies belong to an owner (the policyholder), with the
 vehicles they cover recorded against them. Each policy has its start and end (date and time, as on the schedule: UK
 policies switch over at a set minute, e.g. 00:00 to 23:59 a year later), insurer, policy number, cover (comprehensive;

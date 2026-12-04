@@ -12,4 +12,6 @@ public sealed record ExpenseBackup : BackupRow
     public string? Notes { get; init; }
     /// <summary>The MOT test it was for: an id among the backup's MOT tests, for the same vehicle.</summary>
     public int? MotTestId { get; init; }
+    /// <summary>The service it was for: an id among the backup's services, for the same vehicle.</summary>
+    public int? ServiceRecordId { get; init; }
 }

@@ -119,7 +119,8 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
         cost on the service record.
   - [x] **Expenses for an MOT** (2026-12-04): an expense can link to one of the vehicle's MOT tests (picked for
         an MOT line on the test's date or up to 14 days after it); the MOT tab shows each test's MOT and other costs.
-  - [ ] Link an expense to its service record, so the service history shows what each service cost.
+  - [x] **Expenses for a service** (2026-12-04): an expense can link to one of the vehicle's services, picked the
+        same way for a Servicing line; the service history has a Cost column.
   - [ ] Keep the invoice's PDF with the expense (with the PDF uploads below).
   - [ ] Expenses in the dashboard's spending charts, next to fuel, with a breakdown by category.
   - [ ] Pence per mile and cost per year as the total cost of ownership: fuel, expenses and the insurance share.

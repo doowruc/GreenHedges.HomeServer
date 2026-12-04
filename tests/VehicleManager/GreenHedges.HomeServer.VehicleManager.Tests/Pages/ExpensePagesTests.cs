@@ -357,6 +357,106 @@ public class ExpensePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         Assert.False(await check.MotTests.AnyAsync());
     }
 
+    /// <summary>Two services for the vehicle: 18/11/2026 at Main Dealer (an estimated 51,800 miles) and a year before. Returns their ids.</summary>
+    private async Task<(int Latest, int Earlier)> AddServicesAsync(int vehicleId)
+    {
+        await using var db = Db();
+        var latest = new ServiceRecord { VehicleId = vehicleId, Date = new DateOnly(2026, 11, 18), Mileage = 51800, MileageEstimated = true, Garage = "Main Dealer" };
+        var earlier = new ServiceRecord { VehicleId = vehicleId, Date = new DateOnly(2025, 11, 10), Mileage = 44000, Garage = "Local Garage" };
+        db.ServiceRecords.AddRange(latest, earlier);
+        await db.SaveChangesAsync();
+        return (latest.Id, earlier.Id);
+    }
+
+    [DatabaseFact]
+    public async Task An_expense_links_to_one_of_the_vehicles_services_and_takes_its_mileage()
+    {
+        var id = await AddVehicleAsync();
+        var (latest, _) = await AddServicesAsync(id);
+        var client = app.ClientFor(UserId);
+
+        var form = await client.GetAsync($"/Vehicles/{id}/Expenses/Create");
+        var select = Regex.Match(form.Html, "<select[^>]*name=\"Expense.ServiceRecordId\".*?</select>", RegexOptions.Singleline).Value;
+        Assert.Equal(["None", "18/11/2026, Main Dealer, 51,800 miles", "10/11/2025, Local Garage, 44,000 miles"],
+            Regex.Matches(select, "<option[^>]*>([^<]*)</option>").Select(m => m.Groups[1].Value));
+        Assert.Contains($"value=\"{latest}\" data-date=\"2026-11-18\" data-miles=\"51800\" data-estimated=\"true\"", select);
+
+        var fields = Invoice();
+        fields["Expense.ServiceRecordId"] = latest.ToString();
+        var added = await client.PostFormAsync($"/Vehicles/{id}/Expenses/Create", form, fields);
+        Assert.True(added.Status == HttpStatusCode.Redirect, added.Errors);
+        await using (var db = Db())
+        {
+            var expense = await db.Expenses.SingleAsync();
+            Assert.Equal(((int?)latest, (int?)51800, true), (expense.ServiceRecordId, expense.Mileage, expense.MileageEstimated));
+        }
+
+        // The service history shows what it cost, opening the expense, whose dialog says which service it was for.
+        var page = await client.GetAsync($"/Vehicles/Details/{id}?tab=services");
+        Assert.Matches(@"data-bs-target=""#expense-\d+""\s+title=""Test Motors, 20/11/2026: see the lines"">&#xA3;277.00</a>", page.Html);
+        Assert.Contains("For the service on 18/11/2026 at Main Dealer.", Flat(page.Text));
+    }
+
+    [DatabaseFact]
+    public async Task An_expense_cant_link_to_another_vehicles_service()
+    {
+        var id = await AddVehicleAsync();
+        await AddServicesAsync(id);
+        var other = await AddVehicleAsync();
+        var (otherService, _) = await AddServicesAsync(other);
+        var client = app.ClientFor(UserId);
+
+        var form = await client.GetAsync($"/Vehicles/{id}/Expenses/Create");
+        var fields = Invoice();
+        fields["Expense.ServiceRecordId"] = otherService.ToString();
+        var page = await client.PostFormAsync($"/Vehicles/{id}/Expenses/Create", form with
+        {
+            Html = Regex.Replace(form.Html, "(<select[^>]*name=\"Expense.ServiceRecordId\"[^>]*>)", $"$1<option value=\"{otherService}\">Other</option>")
+        }, fields);
+        Assert.Equal(HttpStatusCode.OK, page.Status);
+        Assert.Contains("Choose one of this vehicle&#x27;s services.", page.Html);
+        await using var check = Db();
+        Assert.False(await check.Expenses.AnyAsync());
+    }
+
+    [DatabaseFact]
+    public async Task Deleting_a_service_keeps_its_expense_without_the_link()
+    {
+        var id = await AddVehicleAsync();
+        var (latest, _) = await AddServicesAsync(id);
+        var client = app.ClientFor(UserId);
+        var fields = Invoice();
+        fields["Expense.ServiceRecordId"] = latest.ToString();
+        Assert.Equal(HttpStatusCode.Redirect, (await AddExpenseAsync(client, id, fields)).Status);
+
+        var url = $"/Vehicles/{id}/Services/Delete/{latest}";
+        var confirm = await client.GetAsync(url);
+        Assert.Contains("Its expense stays, without the link to it.", Flat(confirm.Text));
+        var deleted = await client.PostFormAsync(url, confirm);
+        Assert.Equal(HttpStatusCode.Redirect, deleted.Status);
+
+        await using var check = Db();
+        Assert.False(await check.ServiceRecords.AnyAsync(s => s.Id == latest));
+        Assert.Null((await check.Expenses.SingleAsync()).ServiceRecordId);
+    }
+
+    [DatabaseFact]
+    public async Task Deleting_a_vehicle_with_an_expense_linked_to_its_service_takes_both()
+    {
+        var id = await AddVehicleAsync();
+        var (latest, _) = await AddServicesAsync(id);
+        var client = app.ClientFor(UserId);
+        var fields = Invoice();
+        fields["Expense.ServiceRecordId"] = latest.ToString();
+        Assert.Equal(HttpStatusCode.Redirect, (await AddExpenseAsync(client, id, fields)).Status);
+
+        var deleted = await client.PostFormAsync($"/Vehicles/Delete/{id}", await client.GetAsync($"/Vehicles/Delete/{id}"));
+        Assert.Equal(HttpStatusCode.Redirect, deleted.Status);
+        await using var check = Db();
+        Assert.False(await check.Expenses.AnyAsync());
+        Assert.False(await check.ServiceRecords.AnyAsync());
+    }
+
     [DatabaseFact]
     public async Task The_dashboard_and_an_empty_tab_offer_to_add_one()
     {

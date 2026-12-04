@@ -18,6 +18,10 @@
                     {
                         <p class="small mb-1">For the MOT on @motDate.ToString("dd/MM/yyyy") (@(x.MotTestPassed ? "pass" : "fail")).</p>
                     }
+                    @if (x.ServiceDate is { } serviceDate)
+                    {
+                        <p class="small mb-1">For the service on @serviceDate.ToString("dd/MM/yyyy") at @x.ServiceGarage.</p>
+                    }
                     @if (x.Mileage is { } miles)
                     {
                         <p class="small mb-2">At @miles.ToString("N0") miles@(x.MileageEstimated ? " (estimated)" : "").</p>
