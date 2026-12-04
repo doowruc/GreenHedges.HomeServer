@@ -60,13 +60,6 @@ public class MileageTrendTests
     }
 
     [Fact]
-    public void Fill_ups_and_MOT_readings_are_used_together()
-    {
-        var trend = MileageTrend.From([new FuelEntryView { Date = Latest, Odometer = 36000 }], [(Latest.AddMonths(-3), 33000)])!;
-        Assert.Equal(3000.0 / (Latest.DayNumber - Latest.AddMonths(-3).DayNumber), trend.MilesPerDay, 6);
-    }
-
-    [Fact]
     public void A_far_off_mileage_is_capped() =>
         Assert.Equal(Latest.AddDays(36500), new MileageTrend(Latest, 0, 0.001).DateAt(9_999_999));
 

@@ -273,6 +273,33 @@ public class ExpensePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         Assert.Equal(11500, json.GetProperty("mileage").GetInt32());
     }
 
+    [DatabaseFact]
+    public async Task Estimate_counts_other_expenses_but_not_the_one_being_edited()
+    {
+        var id = await AddVehicleAsync();
+        int first, second;
+        await using (var db = Db())
+        {
+            (await TestData.AddFillUpAsync(db, id, new DateOnly(2026, 1, 1), ("Shell", "Meadowbank"))).Odometer = 10000;
+            var a = new Expense { VehicleId = id, Date = new DateOnly(2026, 1, 31), Supplier = "Test Motors", Mileage = 13000 };
+            var b = new Expense { VehicleId = id, Date = new DateOnly(2026, 3, 2), Supplier = "Test Motors", Mileage = 18000 };
+            db.Expenses.AddRange(a, b);
+            await db.SaveChangesAsync();
+            (first, second) = (a.Id, b.Id);
+        }
+        var client = app.ClientFor(UserId);
+        async Task<JsonElement> EstimateAsync(string page) => JsonDocument.Parse(
+            await (await client.GetResponseAsync($"/Vehicles/{id}/Expenses/{page}?handler=Estimate&date=2026-01-16")).Content.ReadAsStringAsync()).RootElement;
+
+        // Between the fill-up and the first expense.
+        var created = await EstimateAsync("Create");
+        Assert.Equal(11500, created.GetProperty("mileage").GetInt32());
+        Assert.Contains("13,000 miles at an expense on 31/01/2026", created.GetProperty("basis").GetString());
+        // Editing the first leaves it out: between the fill-up and the second (8,000 miles in 60 days).
+        Assert.Equal(12000, (await EstimateAsync($"Edit/{first}")).GetProperty("mileage").GetInt32());
+        Assert.Equal(11500, (await EstimateAsync($"Edit/{second}")).GetProperty("mileage").GetInt32());
+    }
+
     /// <summary>Two MOT tests for the vehicle: a pass on 20/11/2026 at 52,000 miles and a fail a year before. Returns their ids.</summary>
     private async Task<(int Pass, int Fail)> AddMotTestsAsync(int vehicleId)
     {

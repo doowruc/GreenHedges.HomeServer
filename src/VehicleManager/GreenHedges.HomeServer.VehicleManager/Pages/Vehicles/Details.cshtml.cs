@@ -146,7 +146,7 @@ public class DetailsModel(AppDbContext db, FuelStatsService stats, VehicleLookup
                 $"{v.Make} {v.Model} ({v.RegistrationNumber})", Url.Page("Details", new { id = v.Id, tab = Tab == FuelTab ? null : Tab }), v.Id == id))
             .ToList();
 
-        Mileage = MileageTrend.From(Entries, MotTests.Where(t => t.Miles is not null).Select(t => (t.Date, t.Miles!.Value)));
+        Mileage = MileageTrend.From(await OdometerReadings.ForVehicleAsync(db, id));
         DueDates = vehicle.DueDates(Reminders.UkToday(), Mileage);
         if (Mileage is null) UnestimatedServiceMileage = vehicle.ServiceDueMileage;
 

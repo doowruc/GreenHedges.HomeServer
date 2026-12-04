@@ -98,16 +98,17 @@ public abstract class ExpensePageModel(AppDbContext db) : PageModel
 
     /// <summary>
     /// The form's Estimate button (<c>?handler=Estimate&amp;date=</c>, on Create or Edit): the vehicle's mileage on
-    /// <paramref name="date"/> from its odometer readings, as <c>{ mileage, basis }</c> (mileage null when there aren't enough).
+    /// <paramref name="date"/> from its other odometer readings, as <c>{ mileage, basis }</c> (mileage null when there
+    /// aren't enough). On Edit, <paramref name="id"/> (from the route) leaves out the expense being edited.
     /// </summary>
-    public async Task<IActionResult> OnGetEstimateAsync(DateOnly date)
+    public async Task<IActionResult> OnGetEstimateAsync(DateOnly date, int? id)
     {
         if (!await LoadVehicleAsync()) return NotFound();
-        var estimate = MileageEstimate.For(await MileageEstimate.ReadingsAsync(db, VehicleId), date);
+        var estimate = MileageEstimate.For(await MileageEstimate.ReadingsAsync(db, VehicleId, exceptExpenseId: id), date);
         return new JsonResult(new
         {
             mileage = estimate?.Mileage,
-            basis = estimate?.Basis ?? "There aren't enough odometer readings (fill-ups, MOTs or services) to estimate from."
+            basis = estimate?.Basis ?? "There aren't enough odometer readings (fill-ups, MOTs, services or other expenses) to estimate from."
         });
     }
 
