@@ -110,7 +110,7 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
       owner (ticked automatically for dates before the purchase date). A service interval (months and/or miles) on the
       vehicle sets the next service's due date and mileage when its latest service is added. The history is a
       DataTable with red badges for services later than the interval after the one before.
-- [ ] **Running costs other than fuel.** One `Expense` table for servicing, tyres, repairs, disposables and tax.
+- [x] **Running costs other than fuel** (2026-12-04). One `Expense` table for servicing, tyres, repairs, disposables and tax.
       This makes pence per mile a true total cost of ownership rather than fuel only.
   - [x] **Expenses** (2026-12-03): an `Expense` per invoice or receipt (date, supplier, invoice number, optional
         mileage with Estimate, notes) with `ExpenseLine`s (kind: labour, part or fee; category; description; part
@@ -121,7 +121,6 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
         an MOT line on the test's date or up to 14 days after it); the MOT tab shows each test's MOT and other costs.
   - [x] **Expenses for a service** (2026-12-04): an expense can link to one of the vehicle's services, picked the
         same way for a Servicing line; the service history has a Cost column.
-  - [ ] Keep the invoice's PDF with the expense (with the PDF uploads below).
   - [x] **Cost of ownership on the dashboard** (2026-12-04): fuel, maintenance (servicing, repairs, tyres,
         disposables, other) and annual costs (MOT, tax, breakdown cover and the insurance share, spread over what they
         cover) in the spending card's bars (with a choice of vehicle), year on year and table. Parking & tolls and
@@ -131,23 +130,21 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
   - [x] **Expense mileages as odometer readings** (2026-12-04): an expense's mileage, unless estimated, counts for the
         Estimate button, the mileage trend (services now too) and pence per mile, all from one set of readings.
 - [x] **Insurance policies.** Record each vehicle's policies: insurer, policy number, cover (comprehensive, third
-      party…), start and end dates, cost, excess, named drivers and notes (optionally the policy documents, kept on the
-      server's disk with the backups). The current policy's end date sets the existing insurance renewal reminder
-      (30 and 7 days before) instead of a date typed separately, and its cost feeds the running costs above. No lookup:
+      party…), start and end dates, cost, excess, named drivers and notes. The current policy's end date sets the
+      existing insurance renewal reminder (30 and 7 days before) instead of a date typed separately, and its cost
+      feeds the running costs above. No lookup:
       the Motor Insurance Database has no API for individuals (askMID is a manual check under its user agreement;
       programmatic access is for insurers, brokers and fleets through the MIB), so it's entered by hand; a link to
       askMID on the vehicle page is enough for an occasional check.
   - [x] Policies belong to an owner, with the vehicles they cover over time (switching car mid-term, with its
         adjustment; multi-car policies), on an Insurance page and each vehicle's Insurance tab, with a cost chart per
         vehicle (actual or per year). A vehicle's renewal reminder comes from the latest policy it's on at the end.
-  - [ ] The policy documents, kept on the server's disk with the backups.
   - [ ] Premiums in the running costs, once there are any.
   - [ ] A link to askMID on the vehicle page.
 - [x] **Vehicle lifecycle.** How and when a vehicle went (sold, part exchanged, written off, scrapped) and what it
       fetched, with its purchase price: from then it's out of reminders, lookups, the dashboard and new fill-ups and
       policies, under Previous vehicles, with its history kept.
-- [ ] **PDF uploads.** Upload documents as PDFs and keep them on the server's disk with the backups.
-  - [ ] Each vehicle's V5C, from its page.
+- **No PDF uploads** (decided 2026-12-04): invoices, policy documents and V5Cs stay in Dropbox, not in the app.
 - [ ] **Partial fill-ups.** A "full tank" flag on `FuelEntry`, so real MPG is worked out from one full fill to the
       next and a partial fill doesn't skew it. Still total miles ÷ total gallons.
 - [ ] **Export.** A ClosedXML `.xlsx` export of the fuel log (filtered by vehicle or year), mirroring the import
