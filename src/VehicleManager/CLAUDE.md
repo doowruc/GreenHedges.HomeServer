@@ -78,7 +78,7 @@ GreenHedges.HomeServer.VehicleManager/
                SentReminder (+ DueDateKind), MotTest (+ MotDefect), IFuelPlace
   ViewModels/  What pages use: *View (output, with calculated figures) and *Input (form/import input)
   Data/        AppDbContext (per-user query filters), DesignTimeDbContextFactory, Migrations/
-  Services/    FuelStatsService (summaries), CostOfOwnership + Cost (fill-ups, expense lines and insurance shares as costs spread over days, by group), CostStats (dashboard cost by month/year, vehicle and group, year on year), FuelImportService (ClosedXML .xlsx import), FuelCalculations,
+  Services/    FuelStatsService (summaries), CostOfOwnership + Cost (fill-ups, expense lines and insurance shares as costs spread over days, by group), CostStats (dashboard cost by month/year, vehicle and group, year on year), CostPerMile + MileCost (cost of ownership over the miles odometer readings cover), FuelImportService (ClosedXML .xlsx import), FuelCalculations,
                ExistingDataClaim, FuelStops (typed names → stops),
                BackupFile (backup JSON format: read/validate/write) + BackupService (create, restore, record),
                Reminders (when to remind; pure) + ReminderEmailer + ScheduledReminders (Coravel, each morning),
@@ -228,6 +228,10 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
 - Cost of ownership (dashboard): `Cost.GroupFor` puts MOT, Tax and BreakdownCover in Annual, the rest in Maintenance;
   fill-ups are Fuel. `CostOfOwnership.Costs` spreads annual lines over 12 months (a tax line over its months) and each
   insurance period's `InsuranceCosts.Share` over its dates; `CostStats` sums the parts in each period up to today.
+- Pence per mile (dashboard cards and yearly table): `CostPerMile.For` takes a vehicle's costs over the miles between
+  its odometer readings (fill-ups', MOTs' and non-estimated services'; interpolated by day, never beyond the first and
+  last), clipped to its ownership and today; costs count from the day after the starting reading. `MileCost`s add up
+  across vehicles by cost and miles, not by averaging pence.
 - Services the same way (`Expense.ServiceRecordId`, `ClientSetNull`; `ServiceOption`; the form's shared `linkPicker`
   script picks one for a Servicing line, and a service's estimated mileage fills in as estimated). The service Delete
   page unlinks its expenses and deletes it in one transaction (inside the execution strategy), and says the expenses

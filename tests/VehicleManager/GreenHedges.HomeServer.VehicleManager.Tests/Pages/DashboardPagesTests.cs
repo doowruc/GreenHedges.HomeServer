@@ -44,10 +44,10 @@ public class DashboardPagesTests(AppFactory app) : DatabaseTest, IClassFixture<A
 
         // This year is level with last year to the same day; the empty year has no change after it.
         Assert.Equal([
-            $"{Today.Year} to {Today:d MMM} £60 £0 £0 £60 0% 1",
-            $"{Today.Year - 1} £60 £0 £0 £60 – 1",
-            $"{Today.Year - 2} £0 £0 £0 £0 −100% 0",
-            $"{Today.Year - 3} £60 £0 £0 £60 – 1"
+            $"{Today.Year} to {Today:d MMM} £60 £0 £0 £60 – 0% 1",
+            $"{Today.Year - 1} £60 £0 £0 £60 – – 1",
+            $"{Today.Year - 2} £0 £0 £0 £0 – −100% 0",
+            $"{Today.Year - 3} £60 £0 £0 £60 – – 1"
         ], TableRows(page.Text));
     }
 
@@ -78,6 +78,43 @@ public class DashboardPagesTests(AppFactory app) : DatabaseTest, IClassFixture<A
         Assert.Matches(@"<option value=""\d+"">Test Car</option>", page.Html);
         var annual = Today.Month > 1 || Today.Day == 31 ? "£30" : $"£{30m * Today.Day / 31:0}";
         Assert.Equal($"{Today.Year} to {Today:d MMM} £60 £120 {annual}", string.Join(" ", TableRows(page.Text).Single().Split(' ').Take(7)));
+    }
+
+    [DatabaseFact]
+    public async Task A_vehicle_card_shows_its_cost_of_ownership_and_the_pence_per_mile_its_odometer_readings_cover()
+    {
+        await using (var db = Db())
+        {
+            var id = (await TestData.AddVehicleAsync(db, FakeVehicleApis.NewRegistration())).Id;
+            // £60 each. The first has no reading, so it's in the cost but not the pence per mile.
+            await TestData.AddFillUpAsync(db, id, Today.AddDays(-400), ("Shell", "Meadowbank"));
+            foreach (var (days, odometer) in new[] { (-200, 10_000), (-100, 11_000), (0, 12_000) })
+                (await TestData.AddFillUpAsync(db, id, Today.AddDays(days), ("Shell", "Meadowbank"))).Odometer = odometer;
+            // A service's reading counts, but not an estimated one.
+            db.ServiceRecords.AddRange(
+                new Models.ServiceRecord { VehicleId = id, Date = Today.AddDays(-150), Mileage = 10_500, Garage = "Test Motors" },
+                new Models.ServiceRecord { VehicleId = id, Date = Today.AddDays(-50), Mileage = 99_999, MileageEstimated = true, Garage = "Test Motors" });
+            await db.SaveChangesAsync();
+        }
+
+        var page = await app.ClientFor(UserId).GetAsync("/");
+        // Last 12 months, then all time: the fill-ups after the first reading over the 2,000 miles since it.
+        Assert.Equal(["£180", "£240"], Regex.Matches(page.Html, @">Cost</div><div class=""value"">([^<]*)<").Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)));
+        Assert.Equal(["6.0p", "6.0p"], Regex.Matches(page.Html, @">Pence / mile</div><div class=""value"">([^<]*)<").Select(m => m.Groups[1].Value));
+        Assert.Contains("£120 over 2,000 miles", WebUtility.HtmlDecode(page.Html));
+        if (Today.DayOfYear > 200)
+            Assert.StartsWith($"{Today.Year} to {Today:d MMM} £180 £0 £0 £180 6.0p", TableRows(page.Text)[0]);
+    }
+
+    [DatabaseFact]
+    public async Task No_odometer_readings_means_no_pence_per_mile()
+    {
+        await using (var db = Db())
+            await TestData.AddFillUpAsync(db, (await TestData.AddVehicleAsync(db, FakeVehicleApis.NewRegistration())).Id, Today, ("Shell", "Meadowbank"));
+
+        var page = await app.ClientFor(UserId).GetAsync("/");
+        Assert.Equal(["–", "–"], Regex.Matches(page.Html, @">Pence / mile</div><div class=""value"">([^<]*)<").Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)));
+        Assert.Contains("Needs odometer readings", page.Html);
     }
 
     [DatabaseFact]

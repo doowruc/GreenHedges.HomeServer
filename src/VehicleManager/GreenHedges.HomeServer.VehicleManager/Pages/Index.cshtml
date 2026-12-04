@@ -68,7 +68,7 @@ else
                 </div>
                 <div class="table-responsive mt-3">
                     <table class="table table-sm table-data mb-0 w-auto">
-                        <thead class="table-head"><tr><th>Year</th><th class="text-end">Fuel</th><th class="text-end">Maintenance</th><th class="text-end" title="MOT, tax, breakdown cover and insurance, spread over what they cover">Annual</th><th class="text-end">Total</th><th class="text-end">Change</th><th class="text-end">Fill-Ups</th></tr></thead>
+                        <thead class="table-head"><tr><th>Year</th><th class="text-end">Fuel</th><th class="text-end">Maintenance</th><th class="text-end" title="MOT, tax, breakdown cover and insurance, spread over what they cover">Annual</th><th class="text-end">Total</th><th class="text-end" title="The cost over the miles driven, from odometer readings (fill-ups, MOTs and services)">Pence / Mile</th><th class="text-end">Change</th><th class="text-end">Fill-Ups</th></tr></thead>
                         <tbody>
                         @foreach (var y in Model.Years)
                         {
@@ -78,6 +78,7 @@ else
                                 <td class="text-end">@y.Maintenance.ToString("C0")</td>
                                 <td class="text-end">@y.Annual.ToString("C0")</td>
                                 <td class="text-end fw-semibold">@y.Total.ToString("C0")</td>
+                                <td class="text-end">@PencePerMile(Model.YearPencePerMile[y.Year])</td>
                                 <td class="text-end @(y.Change > 0 ? "text-danger" : y.Change < 0 ? "text-success" : null)"
                                     title="@(y.ToDate is { } d ? $"Against {y.Year - 1} up to {d:d MMM}" : null)">@(y.Change?.ToString("+0%;−0%;0%") ?? "–")</td>
                                 <td class="text-end">@y.FillUps</td>
@@ -114,12 +115,13 @@ else
                 }
                 else
                 {
-                    @foreach (var (period, summary) in new[] { ("12m", c.Year), ("all", c.AllTime) })
+                    @foreach (var (period, summary, ownership) in new[] { ("12m", c.Year, c.OwnershipYear), ("all", c.AllTime, c.OwnershipAllTime) })
                     {
                         <div class="row text-center g-2 mb-3 period-stats" data-period="@period">
-                            <div class="col-4"><div class="stat-card"><div class="label">MPG</div><div class="value">@(summary.AverageMpg?.ToString("0.0") ?? "–")</div></div></div>
-                            <div class="col-4"><div class="stat-card"><div class="label">Spent</div><div class="value">@summary.TotalCost.ToString("C0")</div></div></div>
-                            <div class="col-4"><div class="stat-card"><div class="label">Odometer</div><div class="value">@(c.AllTime.LatestOdometer?.ToString("N0") ?? "–")</div></div></div>
+                            <div class="col-6 col-sm-3"><div class="stat-card"><div class="label">MPG</div><div class="value">@(summary.AverageMpg?.ToString("0.0") ?? "–")</div></div></div>
+                            <div class="col-6 col-sm-3"><div class="stat-card" title="Cost of ownership: fuel, maintenance and annual costs"><div class="label">Cost</div><div class="value">@ownership.Cost.ToString("C0")</div></div></div>
+                            <div class="col-6 col-sm-3"><div class="stat-card" title="@PerMileTitle(ownership.PerMile)"><div class="label">Pence / mile</div><div class="value">@PencePerMile(ownership.PerMile.PencePerMile)</div></div></div>
+                            <div class="col-6 col-sm-3"><div class="stat-card"><div class="label">Odometer</div><div class="value">@(c.AllTime.LatestOdometer?.ToString("N0") ?? "–")</div></div></div>
                         </div>
                     }
                     <p class="small text-muted mb-0">
@@ -146,4 +148,12 @@ else
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js"></script>
         <script src="~/js/spend-chart.js" asp-append-version="true"></script>
     }
+}
+
+@functions {
+    private static string PencePerMile(decimal? pence) => pence is { } p ? $"{p:0.0}p" : "–";
+
+    private static string PerMileTitle(MileCost m) => m.Miles > 0
+        ? $"{m.Cost:C0} over {m.Miles:N0} miles, from odometer readings (fill-ups, MOTs and services)"
+        : "Needs odometer readings (fill-ups, MOTs or services) at least 28 days apart";
 }

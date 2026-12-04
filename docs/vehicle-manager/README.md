@@ -313,18 +313,23 @@ Merging a fuel brand moves its stations to the other brand, combining any with t
 | Total cost | litres × (price per litre − voucher) |
 | Real MPG | trip miles ÷ (litres ÷ 4.54609) – UK gallons |
 | Dash vs real | trip computer MPG − real MPG (red = dash is optimistic) |
-| Pence per mile | total cost ÷ trip miles |
+| Pence per mile | total cost ÷ trip miles (fuel only; the dashboard's is the cost of ownership) |
 | Average MPG | total miles ÷ total gallons (weighted, not an average of averages) |
 
 **Dashboard** – a **Coming up** list of anything due within 30 days (or overdue), the **cost of ownership**, then one
-card per vehicle with its due dates, 12-month MPG, spend, odometer and last fill-up. Cost of ownership is three
+card per vehicle with its due dates, MPG, cost of ownership, pence per mile, odometer and last fill-up (for the last 12
+months or all time). Cost of ownership is three
 things: **fuel** (fill-ups), **maintenance** (expense lines for servicing, repairs, tyres, disposables and other) and
 **annual** costs (MOT, tax and breakdown cover lines, and each vehicle's share of its insurance). Annual costs are
 spread over what they cover, by day: insurance over the policy, a tax line over its months, MOT and breakdown cover
 over the year from the invoice, and only the part up to today counts. Its bars show each month (last 12 months) or
 year (all time) stacked by the three, for all vehicles or the one chosen; a year-on-year chart shows each year's
-running total, and a table each year's fuel, maintenance, annual and total, with the change on the year before (this
-year against last year to the same day).
+running total, and a table each year's fuel, maintenance, annual and total, its pence per mile, and the change on the
+year before (this year against last year to the same day). **Pence per mile** is the cost of ownership over the miles
+driven, from the odometer readings (fill-ups, MOTs and services, not estimated mileages; the mileage between readings
+goes up evenly by day). It covers only the time between the first and last readings while the vehicle was yours, and
+the costs over that time: a fill-up counts towards the miles before it, the fuel it puts back. It needs readings at
+least 28 days apart.
 **Vehicle page** – due dates (coloured by how soon they are), then tabs: **Fuel** (last-12-months / all-time stats, an MPG and fuel-price chart, and the full log),
 **Services** (the service history), **Expenses**, **MOT** (with the DVSA set up) and **Insurance** (the policies that covered it, its cost chart, and its values, to edit or delete).
 The address bar follows the tab (`?tab=insurance`), so a refresh stays on it.
