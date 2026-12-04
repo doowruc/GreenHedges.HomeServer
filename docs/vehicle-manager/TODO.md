@@ -126,7 +126,8 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
         disposables, other) and annual costs (MOT, tax, breakdown cover and the insurance share, spread over what they
         cover) in the spending card's bars (with a choice of vehicle), year on year and table. Parking & tolls and
         Cleaning dropped as categories; a tax line covers 12, 6 or 1 months.
-  - [ ] Pence per mile from the cost of ownership, on the dashboard and vehicle cards.
+  - [x] **Pence per mile** (2026-12-04): the cost of ownership over the miles driven, from odometer readings
+        (fill-ups, MOTs and services), on the dashboard's vehicle cards (with the cost) and in its yearly table.
   - [ ] Expense mileages as odometer readings for the mileage estimates and trend.
 - [x] **Insurance policies.** Record each vehicle's policies: insurer, policy number, cover (comprehensive, third
       party…), start and end dates, cost, excess, named drivers and notes (optionally the policy documents, kept on the
