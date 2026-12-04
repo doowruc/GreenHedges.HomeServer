@@ -37,5 +37,13 @@ public class Expense : AuditedEntity
     [StringLength(MaxNotesLength)]
     public string? Notes { get; set; }
 
+    /// <summary>
+    /// The MOT test this was for (one of its vehicle's), if any. Several expenses can share one, e.g. the MOT and a
+    /// separate bill for an advisory. Cleared in code before the test is removed (<c>MotTests.SyncAsync</c>): the
+    /// database can't set it null itself, as both tables already cascade from the vehicle.
+    /// </summary>
+    public int? MotTestId { get; set; }
+    public MotTest? MotTest { get; set; }
+
     public List<ExpenseLine> Lines { get; set; } = [];
 }

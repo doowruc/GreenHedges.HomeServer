@@ -117,7 +117,9 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
         number; quantity; net and VAT as printed), on the vehicle's Expenses tab, in the backup. Insurance isn't a
         category (premiums are on the policies). A service's cost is an expense with Servicing lines, rather than a
         cost on the service record.
-  - [ ] Link an expense to its service record or MOT test, so the service history and MOT tab show what each cost.
+  - [x] **Expenses for an MOT** (2026-12-04): an expense can link to one of the vehicle's MOT tests (picked for
+        an MOT line on the test's date or up to 14 days after it); the MOT tab shows each test's MOT and other costs.
+  - [ ] Link an expense to its service record, so the service history shows what each service cost.
   - [ ] Keep the invoice's PDF with the expense (with the PDF uploads below).
   - [ ] Expenses in the dashboard's spending charts, next to fuel, with a breakdown by category.
   - [ ] Pence per mile and cost per year as the total cost of ownership: fuel, expenses and the insurance share.

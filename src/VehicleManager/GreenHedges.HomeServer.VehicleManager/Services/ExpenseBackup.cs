@@ -10,4 +10,6 @@ public sealed record ExpenseBackup : BackupRow
     public int? Mileage { get; init; }
     public bool MileageEstimated { get; init; }
     public string? Notes { get; init; }
+    /// <summary>The MOT test it was for: an id among the backup's MOT tests, for the same vehicle.</summary>
+    public int? MotTestId { get; init; }
 }

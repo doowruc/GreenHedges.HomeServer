@@ -130,6 +130,8 @@ public class DetailsModel(AppDbContext db, FuelStatsService stats, VehicleLookup
             .ToListAsync());
         var yearAgo = Reminders.UkToday().AddYears(-1);
         MotTestView.MarkPreviousOwner(MotTests, vehicle.PurchasedDate);
+        var expensesByTest = Expenses.Where(x => x.MotTestId is not null).ToLookup(x => x.MotTestId!.Value);
+        foreach (var test in MotTests) test.Expenses = expensesByTest[test.Id].OrderBy(x => x.Date).ThenBy(x => x.Id).ToList();
         MotTestsLastYear = MotTests.Where(t => t.Date >= yearAgo).ToList();
         ServicesLastYear = Services.Where(s => s.Date >= yearAgo).ToList();
         ExpensesLastYear = Expenses.Where(x => x.Date >= yearAgo).ToList();   // late/over badges already set from the full history

@@ -19,6 +19,9 @@ public class MotTestView
     public string? DataSource { get; init; }
     public List<MotDefectView> Defects { get; init; } = [];
 
+    /// <summary>The expenses linked to this test (its cost, and any work done with it), set by the vehicle page.</summary>
+    public List<ExpenseView> Expenses { get; set; } = [];
+
     /// <summary>
     /// When the vehicle was bought, if the test was before then (a previous owner's MOT); null otherwise. Worked out
     /// from the vehicle's purchase date by <see cref="MarkPreviousOwner"/>, not stored, so it follows changes to that date.

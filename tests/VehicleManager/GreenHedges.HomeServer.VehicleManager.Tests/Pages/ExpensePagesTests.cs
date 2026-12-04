@@ -272,6 +272,91 @@ public class ExpensePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         Assert.Equal(11500, json.GetProperty("mileage").GetInt32());
     }
 
+    /// <summary>Two MOT tests for the vehicle: a pass on 20/11/2026 at 52,000 miles and a fail a year before. Returns their ids.</summary>
+    private async Task<(int Pass, int Fail)> AddMotTestsAsync(int vehicleId)
+    {
+        await using var db = Db();
+        var vehicle = await db.Vehicles.SingleAsync(v => v.Id == vehicleId);
+        var pass = new MotTest { CompletedDate = new DateTime(2026, 11, 20, 10, 0, 0), Passed = true, Odometer = 52000 };
+        var fail = new MotTest { CompletedDate = new DateTime(2025, 11, 18, 10, 0, 0), Passed = false, Odometer = 45000 };
+        vehicle.MotTests.Add(pass);
+        vehicle.MotTests.Add(fail);
+        await db.SaveChangesAsync();
+        return (pass.Id, fail.Id);
+    }
+
+    [DatabaseFact]
+    public async Task An_expense_links_to_one_of_the_vehicles_MOT_tests_and_takes_its_mileage()
+    {
+        var id = await AddVehicleAsync();
+        var (pass, fail) = await AddMotTestsAsync(id);
+        var client = app.ClientFor(UserId);
+
+        var form = await client.GetAsync($"/Vehicles/{id}/Expenses/Create");
+        var select = Regex.Match(form.Html, "<select[^>]*name=\"Expense.MotTestId\".*?</select>", RegexOptions.Singleline).Value;
+        Assert.Equal(["None", "20/11/2026, pass, 52,000 miles", "18/11/2025, fail, 45,000 miles"],
+            Regex.Matches(select, "<option[^>]*>([^<]*)</option>").Select(m => m.Groups[1].Value));
+        Assert.Contains($"value=\"{pass}\" data-date=\"2026-11-20\" data-miles=\"52000\"", select);
+
+        var fields = Invoice();
+        fields["Expense.MotTestId"] = pass.ToString();
+        var added = await client.PostFormAsync($"/Vehicles/{id}/Expenses/Create", form, fields);
+        Assert.True(added.Status == HttpStatusCode.Redirect, added.Errors);
+        await using (var db = Db())
+        {
+            var expense = await db.Expenses.SingleAsync();
+            Assert.Equal(((int?)pass, (int?)52000, false), (expense.MotTestId, expense.Mileage, expense.MileageEstimated));
+        }
+
+        // The MOT tab lists it against the test, and its dialog says which test it was for.
+        var page = await client.GetAsync($"/Vehicles/Details/{id}?tab=mot");
+        var text = Flat(page.Text);
+        Assert.Contains("Test Motors: MOT £55.00 · other work £222.00", text);
+        Assert.Contains("For the MOT on 20/11/2026 (pass).", text);
+        Assert.Matches("data-bs-target=\"#expense-\\d+\"", page.Html);
+        Assert.Single(Regex.Matches(page.Html, "<div class=\"modal[^\"]*\" id=\"expense-\\d+\""));
+    }
+
+    [DatabaseFact]
+    public async Task An_expense_cant_link_to_another_vehicles_MOT_test()
+    {
+        var id = await AddVehicleAsync();
+        await AddMotTestsAsync(id);
+        var other = await AddVehicleAsync();
+        var (otherPass, _) = await AddMotTestsAsync(other);
+        var client = app.ClientFor(UserId);
+
+        var form = await client.GetAsync($"/Vehicles/{id}/Expenses/Create");
+        var fields = Invoice();
+        fields["Expense.MotTestId"] = otherPass.ToString();
+        var page = await client.PostFormAsync($"/Vehicles/{id}/Expenses/Create", form with
+        {
+            Html = form.Html.Replace("<option value=\"\">None</option>", $"<option value=\"\">None</option><option value=\"{otherPass}\">Other</option>")
+        }, fields);
+        Assert.Equal(HttpStatusCode.OK, page.Status);
+        Assert.Contains("Choose one of this vehicle&#x27;s MOT tests.", page.Html);
+        await using var check = Db();
+        Assert.False(await check.Expenses.AnyAsync());
+    }
+
+    [DatabaseFact]
+    public async Task Deleting_a_vehicle_with_an_expense_linked_to_its_MOT_test_takes_both()
+    {
+        var id = await AddVehicleAsync();
+        var (pass, _) = await AddMotTestsAsync(id);
+        var client = app.ClientFor(UserId);
+        var fields = Invoice();
+        fields["Expense.MotTestId"] = pass.ToString();
+        Assert.Equal(HttpStatusCode.Redirect, (await AddExpenseAsync(client, id, fields)).Status);
+
+        var confirm = await client.GetAsync($"/Vehicles/Delete/{id}");
+        var deleted = await client.PostFormAsync($"/Vehicles/Delete/{id}", confirm);
+        Assert.Equal(HttpStatusCode.Redirect, deleted.Status);
+        await using var check = Db();
+        Assert.False(await check.Expenses.AnyAsync());
+        Assert.False(await check.MotTests.AnyAsync());
+    }
+
     [DatabaseFact]
     public async Task The_dashboard_and_an_empty_tab_offer_to_add_one()
     {

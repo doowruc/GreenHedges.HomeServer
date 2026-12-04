@@ -250,6 +250,13 @@ with an MOT labour line, a repair labour line and a part line per part; a parkin
 Expenses tab lists them (sortable and searchable, with the last 12 months / all time switch and their total), and
 each one's description opens all its lines. Insurance isn't a category: premiums are on the policies.
 
+An expense can be for one of the vehicle's **MOT tests** (the **MOT test** choice on the form, with the DVSA set up).
+With an MOT line on the invoice, the form picks the test on its date or in the 14 days before (a retest or the
+paperwork can come later), until you pick one yourself; choosing a test fills in an empty mileage from the test's
+reading. The MOT tab then shows what each test cost, e.g. "Garage: MOT £50.00 · other work £120.00", which opens the
+expense's lines, and the expense's lines say which MOT it was for. If the DVSA drops a test, its expenses stay,
+without the link.
+
 **Insurance** (**Insurance** in the navigation bar) – policies belong to an owner (the policyholder), with the
 vehicles they cover recorded against them. Each policy has its start and end (date and time, as on the schedule: UK
 policies switch over at a set minute, e.g. 00:00 to 23:59 a year later), insurer, policy number, cover (comprehensive;

@@ -27,7 +27,7 @@ public class EditModel(AppDbContext db) : ExpensePageModel(db)
         if (!await LoadVehicleAsync()) return NotFound();
         var existing = await Db.Expenses.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id && x.VehicleId == VehicleId);
         if (existing is null) return NotFound();
-        Validate(Expense, nameof(Expense));
+        await ValidateAsync(Expense, nameof(Expense));
         if (!ModelState.IsValid)
         {
             if (Expense.Lines.Count == 0) Expense.Lines.Add(new ExpenseLineInput());

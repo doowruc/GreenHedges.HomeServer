@@ -17,6 +17,18 @@
             @if (t.BoughtAfter is { } bought) { <span class="badge text-bg-secondary" title="Before the vehicle was bought on @bought.ToString("dd/MM/yyyy")">Previous owner</span> }
             @if (t.MotTestNumber is { } number) { <span class="small text-muted ms-sm-auto">Test @number</span> }
         </div>
+        @foreach (var x in t.Expenses)
+        {
+            @* Opens the expense's lines (_ExpenseDetails, on the vehicle page). *@
+            <div class="small mt-1">
+                <i class="bi bi-receipt me-1 text-muted"></i><a href="#" class="link-body-emphasis" data-bs-toggle="modal" data-bs-target="#expense-@x.Id"
+                   title="See the expense's lines">@x.Supplier: @string.Join(" · ", new[]
+                   {
+                       x.MotTotal != 0 ? $"MOT {x.MotTotal:C}" : null,
+                       x.OtherTotal != 0 ? $"{(x.MotTotal != 0 ? "other work" : "work")} {x.OtherTotal:C}" : null
+                   }.Where(part => part is not null))</a>
+            </div>
+        }
         @if (t.Defects.Count > 0)
         {
             <ul class="list-unstyled small mb-0 mt-2">

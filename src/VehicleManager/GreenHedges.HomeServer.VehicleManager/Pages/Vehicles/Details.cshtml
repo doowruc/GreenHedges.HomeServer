@@ -228,7 +228,6 @@
             </div>
         }
     </div>
-    <partial name="_ExpenseDetails" model="Model.Expenses" />
 </div>
 <div class="tab-pane @PaneClass(DetailsModel.InsuranceTab)" id="tab-insurance" role="tabpanel">
     @* Like the other tabs: the tab's action on the right. Policies belong to owners and are managed on the Insurance page;
@@ -334,6 +333,8 @@
     </div>
 }
 </div>
+@* Each expense's lines, opened from the Expenses tab's descriptions and the MOT tab's costs: outside the tabs, so both can. *@
+<partial name="_ExpenseDetails" model="Model.Expenses" />
 
 @section Styles {
     @if (Model.Entries.Count > 0 || Model.Services.Count > 0 || Model.Expenses.Count > 0 || Model.Policies.Count > 0) { <partial name="_DataTableStyles" /> }

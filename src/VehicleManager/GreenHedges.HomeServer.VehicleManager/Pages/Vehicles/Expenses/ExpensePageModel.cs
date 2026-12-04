@@ -48,11 +48,33 @@ public abstract class ExpensePageModel(AppDbContext db) : PageModel
         var suppliers = await db.Expenses.Select(x => x.Supplier).Distinct().ToListAsync();
         suppliers.AddRange(await db.ServiceRecords.Select(s => s.Garage).Distinct().ToListAsync());
         ViewData["Suppliers"] = JsonSerializer.Serialize(suppliers.Distinct(StringComparer.OrdinalIgnoreCase).Order());
+        ViewData["MotTests"] = await MotTestOptionsAsync();
     }
 
-    /// <summary>Checks what the attributes can't: an expense can't be after the vehicle went, or in the future.</summary>
-    protected void Validate(ExpenseInput input, string prefix)
+    /// <summary>The vehicle's MOT tests, newest first (a same-day retest's pass before its failure), for the form's MOT test choice.</summary>
+    private async Task<List<MotTestOption>> MotTestOptionsAsync() =>
+        MotTestView.NewestFirst(await db.MotTests.Where(t => t.VehicleId == VehicleId).Select(MotTestView.Projection).ToListAsync())
+            .Select(t => new MotTestOption(t.Id, t.Date, t.Passed, t.Miles)).ToList();
+
+    /// <summary>
+    /// Checks what the attributes can't: an expense can't be after the vehicle went, or in the future, and its MOT test
+    /// must be one of the vehicle's. Without a mileage, a linked test's recorded mileage is used.
+    /// </summary>
+    protected async Task ValidateAsync(ExpenseInput input, string prefix)
     {
+        if (input.MotTestId is { } testId)
+        {
+            var test = await db.MotTests.Where(t => t.Id == testId && t.VehicleId == VehicleId)
+                .Select(t => new { t.Odometer, t.OdometerInKilometres }).FirstOrDefaultAsync();
+            if (test is null)
+                ModelState.AddModelError($"{prefix}.MotTestId", "Choose one of this vehicle's MOT tests.");
+            else if (input.Mileage is null && test.Odometer is { } odometer)
+            {
+                input.Mileage = MileageTrend.Miles(odometer, test.OdometerInKilometres);
+                input.MileageEstimated = false;
+            }
+        }
+
         if (input.Date is not { } date) return;
         if (_disposedDate is { } gone && date > gone)
             ModelState.AddModelError($"{prefix}.Date", $"The vehicle was {VehicleView.DisposalNames(_disposalMethod!.Value).ToLowerInvariant()} on {gone:dd/MM/yyyy}.");
