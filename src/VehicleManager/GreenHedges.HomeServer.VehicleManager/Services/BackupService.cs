@@ -44,7 +44,7 @@ public class BackupService(AppDbContext db)
         FuelEntries = await db.FuelEntries.OrderBy(f => f.Id).Select(f => new FuelEntryBackup
         {
             Id = f.Id, VehicleId = f.VehicleId, Date = f.Date, Litres = f.Litres, CostPerLitre = f.CostPerLitre,
-            VoucherPerLitre = f.VoucherPerLitre, TripAverageMpg = f.TripAverageMpg, TripMiles = f.TripMiles,
+            VoucherPerLitre = f.VoucherPerLitre, PartialFill = f.PartialFill, TripAverageMpg = f.TripAverageMpg, TripMiles = f.TripMiles,
             Range = f.Range, Odometer = f.Odometer, Notes = f.Notes,
             AddedDate = f.AddedDate, AddedBy = f.AddedBy, ModifiedDate = f.ModifiedDate, ModifiedBy = f.ModifiedBy
         }).ToListAsync(),
@@ -169,7 +169,7 @@ public class BackupService(AppDbContext db)
         var entries = backup.FuelEntries.ToDictionary(f => f.Id, f => Audited(f, new FuelEntry
         {
             Vehicle = vehicles[f.VehicleId], Date = f.Date, Litres = f.Litres, CostPerLitre = f.CostPerLitre,
-            VoucherPerLitre = f.VoucherPerLitre, TripAverageMpg = f.TripAverageMpg, TripMiles = f.TripMiles,
+            VoucherPerLitre = f.VoucherPerLitre, PartialFill = f.PartialFill, TripAverageMpg = f.TripAverageMpg, TripMiles = f.TripMiles,
             Range = f.Range, Odometer = f.Odometer, Notes = f.Notes
         }));
         var services = backup.ServiceRecords.ToDictionary(s => s.Id, s => Audited(s, new ServiceRecord

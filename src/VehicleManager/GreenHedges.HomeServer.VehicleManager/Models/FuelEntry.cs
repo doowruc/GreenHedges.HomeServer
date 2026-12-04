@@ -17,6 +17,12 @@ public class FuelEntry : AuditedEntity
     public decimal CostPerLitre { get; set; }
     public decimal? VoucherPerLitre { get; set; }
 
+    /// <summary>
+    /// Not filled to full, and the trip not reset: the next full fill-up's trip miles cover it too, so its MPG is
+    /// worked out over both (<c>FuelTanks</c>). False for everything recorded before partial fill-ups were.
+    /// </summary>
+    public bool PartialFill { get; set; }
+
     // --- Trip computer figures (as shown on the dash at fill-up) ---
     public decimal? TripAverageMpg { get; set; }
     public decimal? TripMiles { get; set; }

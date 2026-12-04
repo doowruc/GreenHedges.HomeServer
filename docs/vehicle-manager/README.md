@@ -298,6 +298,13 @@ real MPG and odometer change as you type. For a **split fill-up** (topped up at 
 click **Add another station** to record each brand and station in order; lists show them as
 "Shell + Sainsbury's" / "Meadowbank + Hill Top".
 
+**Partial fill-ups:** tick **Partial fill** when you don't fill to full, and don't reset the trip computer. A partial
+fill-up shows a *Partial* badge and has no real MPG or pence per mile of its own; the next full fill-up's cover
+everything since the last full tank (its trip miles over its litres plus the partial ones', and the same for cost),
+with hover text giving the tank's litres and cost. Its form's preview adds the partial litres too. Averages leave out
+the latest partial fill-ups until a full one follows them, and the MPG chart's dash line skips them. Fill-ups are full
+unless ticked, so imports and earlier backups are full fill-ups.
+
 **Fuel Brands** – under **Manage** in the navigation bar (per user): rename, merge duplicates (e.g. a
 misspelling) into the right one, or delete unused ones. Each fuel brand has its own **Stations** page
 (e.g. Fuel Brands › Shell) to rename, merge or delete that brand's stations. Every station belongs to a
@@ -312,10 +319,10 @@ Merging a fuel brand moves its stations to the other brand, combining any with t
 | Figure | Formula |
 |---|---|
 | Total cost | litres × (price per litre − voucher) |
-| Real MPG | trip miles ÷ (litres ÷ 4.54609) – UK gallons |
+| Real MPG | trip miles ÷ (litres ÷ 4.54609) – UK gallons; after partial fill-ups, their litres too |
 | Dash vs real | trip computer MPG − real MPG (red = dash is optimistic) |
-| Pence per mile | total cost ÷ trip miles (fuel only; the dashboard's is the cost of ownership) |
-| Average MPG | total miles ÷ total gallons (weighted, not an average of averages) |
+| Pence per mile | total cost ÷ trip miles (fuel only; the dashboard's is the cost of ownership); after partial fill-ups, their cost too |
+| Average MPG | total miles ÷ total gallons (weighted, not an average of averages), over full fill-ups with their tanks |
 
 **Dashboard** – a **Coming up** list of anything due within 30 days (or overdue), the **cost of ownership**, then one
 card per vehicle with its due dates, MPG, cost of ownership, pence per mile, odometer and last fill-up (for the last 12

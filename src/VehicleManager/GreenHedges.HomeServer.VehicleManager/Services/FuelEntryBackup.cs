@@ -8,6 +8,10 @@ public sealed record FuelEntryBackup : BackupRow
     public required decimal Litres { get; init; }
     public required decimal CostPerLitre { get; init; }
     public decimal? VoucherPerLitre { get; init; }
+
+    /// <summary>Missing from backups made before partial fill-ups were recorded: a full fill-up.</summary>
+    public bool PartialFill { get; init; }
+
     public decimal? TripAverageMpg { get; init; }
     public decimal? TripMiles { get; init; }
     public int? Range { get; init; }

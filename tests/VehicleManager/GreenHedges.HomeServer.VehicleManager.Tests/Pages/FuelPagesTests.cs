@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
 using GreenHedges.HomeServer.VehicleManager.Tests.Infrastructure;
 
 namespace GreenHedges.HomeServer.VehicleManager.Tests.Pages;
@@ -253,5 +254,35 @@ public class FuelPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFac
         Assert.Equal(@"45.5 <small class=""text-body-secondary"" title=""Dash minus real"">(0.0)</small>", RealMpg("2026-02-04")); // exact match
         Assert.Equal(@"45.5 <small class=""text-pessimistic"" title=""Dash minus real"">(-0.3)</small>", RealMpg("2026-02-05"));
         Assert.Equal("", RealMpg("2026-02-06"));
+    }
+
+    [DatabaseFact]
+    public async Task A_partial_fill_up_has_no_mpg_and_the_next_full_one_covers_it()
+    {
+        var (client, vehicleId) = await SeedAsync();   // a full fill-up on 1 January
+        var fields = FillUp(vehicleId, ("Beta", "Village"));
+        (fields["Entry.PartialFill"], fields["Entry.TripMiles"], fields["Entry.TripAverageMpg"]) = ("true", "150", "48");
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostFormAsync("/FuelLog/Create", await client.GetAsync("/FuelLog/Create"), fields)).Status);
+
+        // The next full fill-up's form adds the partial one's 30 litres to its preview.
+        var form = await client.GetAsync($"/FuelLog/Create?vehicleId={vehicleId}");
+        Assert.Contains(@"id=""calc-mpg"" data-pending-litres=""30.000""", form.Html);
+
+        fields = FillUp(vehicleId, ("Beta", "Village"));
+        (fields["Entry.Date"], fields["Entry.TripMiles"], fields["Entry.TripAverageMpg"]) = ("2026-01-09", "600", "46");
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostFormAsync("/FuelLog/Create", await client.GetAsync("/FuelLog/Create"), fields)).Status);
+
+        await using (var db = Db())
+            Assert.Equal([false, true, false], await db.FuelEntries.OrderBy(f => f.Date).Select(f => f.PartialFill).ToListAsync());
+
+        foreach (var url in new[] { $"/FuelLog?vehicleId={vehicleId}", $"/Vehicles/Details/{vehicleId}" })
+        {
+            var log = Regex.Replace((await client.GetAsync(url)).Text, @"\s+", " ");
+            string RealMpg(string date) => Regex.Match(log, $@"<td data-order=""{date}"">(?:.*?<td class=""text-end"" data-order=""[^""]*"">){{2}}(.*?)</td>").Groups[1].Value.Trim();
+
+            Assert.Equal(@"<span class=""badge text-bg-secondary"" title=""Not filled to full: the next full fill-up's MPG and p/mile include it"">Partial</span>", RealMpg("2026-01-05"));
+            // 600 miles on 30 + 30 litres = 600 / (60 / 4.54609) = 45.5; dash 46.
+            Assert.Equal(@"<span title=""Since the last full tank: 60.00 litres and £84.00 with 1 partial fill-up"">45.5</span> <small class=""text-optimistic"" title=""Dash minus real"">(+0.5)</small>", RealMpg("2026-01-09"));
+        }
     }
 }

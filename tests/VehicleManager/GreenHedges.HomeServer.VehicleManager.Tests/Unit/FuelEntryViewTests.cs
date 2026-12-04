@@ -1,3 +1,4 @@
+using GreenHedges.HomeServer.VehicleManager.Services;
 using GreenHedges.HomeServer.VehicleManager.ViewModels;
 
 namespace GreenHedges.HomeServer.VehicleManager.Tests.Unit;
@@ -32,6 +33,26 @@ public class FuelEntryViewTests
         Assert.Null(e.CalculatedMpg);
         Assert.Null(e.MpgDifference);
         Assert.Null(e.CostPerMile);
+    }
+
+    [Fact]
+    public void A_partial_fill_up_has_no_mpg_or_cost_per_mile_of_its_own()
+    {
+        var e = new FuelEntryView { Litres = 10, CostPerLitre = 1.5m, TripMiles = 150, TripAverageMpg = 48, PartialFill = true };
+        Assert.Null(e.CalculatedMpg);
+        Assert.Null(e.MpgDifference);
+        Assert.Null(e.CostPerMile);
+    }
+
+    [Fact]
+    public void A_full_fill_up_after_partial_ones_works_its_figures_out_over_the_whole_tank()
+    {
+        // 400 miles since the last full tank, on 30 litres now and 10 before: 400 / (40 / 4.54609) = 45.5.
+        var e = Entry(litres: 30, voucher: null);
+        e.Tank = new FuelTank(40, 60, 1);
+        Assert.Equal(45.5m, e.CalculatedMpg);
+        Assert.Equal(0.150m, e.CostPerMile);   // £60 / 400 miles
+        Assert.Equal(45.00m, e.TotalCost);     // what was paid this time
     }
 
     [Fact]
