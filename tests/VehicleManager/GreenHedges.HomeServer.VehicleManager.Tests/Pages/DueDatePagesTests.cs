@@ -46,6 +46,8 @@ public class DueDatePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         Assert.Contains($"Insurance {Today.AddDays(10):dd/MM/yyyy} · in 10 days", details.Text);
         Assert.Contains($"Service {Today.AddDays(-2):dd/MM/yyyy} · 2 days overdue", details.Text);
         Assert.Contains($"MOT {Today.AddDays(100):dd/MM/yyyy} · in 100 days", details.Text);
+        // No hover text: it would only say what the badge does.
+        Assert.Equal(3, Regex.Matches(details.Html, @"<span class=""badge [^""]*due-date"">").Count);
 
         // The dashboard's Coming up list has only what's due within 30 days (or overdue), soonest first.
         var dashboard = await client.GetAsync("/");
@@ -89,6 +91,8 @@ public class DueDatePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         }
         var details = await client.GetAsync($"/Vehicles/Details/{id}");
         Assert.Contains($"Service ≈{Today.AddDays(30):dd/MM/yyyy} · in 30 days · 43,000 mi", details.Text);
+        // How it was estimated is the badge's hover text.
+        Assert.Contains("title=\"Service due at 43,000 miles, estimated from about 1,015 miles a month\"", WebUtility.HtmlDecode(details.Html));
         Assert.Contains("about 1,015 miles a month lately", details.Text);
         Assert.DoesNotContain("not enough odometer readings", details.Text);
         Assert.Contains($"≈{Today.AddDays(30):dd/MM/yyyy} · in 30 days · 43,000 mi", (await client.GetAsync("/")).Text);

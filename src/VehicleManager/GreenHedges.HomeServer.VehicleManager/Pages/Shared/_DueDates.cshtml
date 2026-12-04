@@ -1,9 +1,10 @@
 @model List<DueDateView>
 @* A vehicle's due dates as badges, coloured by how soon they are (see DueDateView.BadgeClass). A service due by
-   mileage shows its estimated date (≈) and the mileage. *@
+   mileage shows its estimated date (≈) and the mileage, and how it was estimated on hover; the others need no
+   hover text, as they show everything already. *@
 @foreach (var d in Model)
 {
-    <span class="badge @d.BadgeClass due-date" title="@d.Name due @(d.Detail ?? d.Date.ToString("dd/MM/yyyy"))">
+    <span class="badge @d.BadgeClass due-date" title="@(d.Detail is { } detail ? $"{d.Name} due {detail}" : null)">
         @d.Name @d.DateText · @d.When@if (d.DueMileage is { } miles) { <text> · @miles.ToString("N0") mi</text> }
     </span>
 }
