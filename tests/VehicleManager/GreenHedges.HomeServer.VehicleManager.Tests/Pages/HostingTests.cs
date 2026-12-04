@@ -5,7 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using GreenHedges.HomeServer.Common.Alerts;
 using GreenHedges.HomeServer.Common.Heartbeat;
+using Microsoft.EntityFrameworkCore;
+using GreenHedges.HomeServer.VehicleManager.Data;
 using GreenHedges.HomeServer.VehicleManager.Monitoring;
+using GreenHedges.HomeServer.VehicleManager.ViewModels;
 using GreenHedges.HomeServer.VehicleManager.Tests.Infrastructure;
 
 namespace GreenHedges.HomeServer.VehicleManager.Tests.Pages;
@@ -20,6 +23,15 @@ public class HostingTests(AppFactory app) : IClassFixture<AppFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
         Assert.Equal("Healthy", response.Html);
+    }
+
+    [Fact]
+    public void Queries_loading_several_collections_are_split()
+    {
+        // A policy has two collections (vehicles and drivers). Unsplit, EF Core logs a warning each time it compiles one.
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Contains("split-query mode", db.InsurancePolicies.Select(InsurancePolicyView.Projection).ToQueryString());
     }
 
     [Theory]
