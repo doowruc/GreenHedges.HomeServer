@@ -242,6 +242,9 @@ public sealed record BackupFile
             if (x.MotTestId is { } testId && MotTests.FirstOrDefault(t => t.Id == testId) is var test && test?.VehicleId != x.VehicleId)
                 errors.Add(test is null ? $"Expense {x.Id}'s MOT test ({testId}) isn't in the backup."
                                         : $"Expense {x.Id}'s MOT test ({testId}) is another vehicle's.");
+            if (x.ServiceRecordId is { } serviceId && ServiceRecords.FirstOrDefault(s => s.Id == serviceId) is var service && service?.VehicleId != x.VehicleId)
+                errors.Add(service is null ? $"Expense {x.Id}'s service ({serviceId}) isn't in the backup."
+                                           : $"Expense {x.Id}'s service ({serviceId}) is another vehicle's.");
         }
         foreach (var l in ExpenseLines)
         {

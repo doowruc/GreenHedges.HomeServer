@@ -33,6 +33,10 @@ public class ExpenseInput : IValidatableObject
     [Display(Name = "MOT test")]
     public int? MotTestId { get; set; }
 
+    /// <summary>The service it was for, one of the vehicle's (checked by the page), or none.</summary>
+    [Display(Name = "Service")]
+    public int? ServiceRecordId { get; set; }
+
     public List<ExpenseLineInput> Lines { get; set; } = [];
 
     /// <summary>The row's version when the form was loaded, to detect conflicting edits. Never copied to the entity.</summary>
@@ -49,7 +53,7 @@ public class ExpenseInput : IValidatableObject
     public static readonly Expression<Func<Expense, ExpenseInput>> Projection = x => new ExpenseInput
     {
         Date = x.Date, Supplier = x.Supplier, InvoiceNumber = x.InvoiceNumber, Mileage = x.Mileage,
-        MileageEstimated = x.MileageEstimated, Notes = x.Notes, MotTestId = x.MotTestId, RowVersion = x.RowVersion,
+        MileageEstimated = x.MileageEstimated, Notes = x.Notes, MotTestId = x.MotTestId, ServiceRecordId = x.ServiceRecordId, RowVersion = x.RowVersion,
         Lines = x.Lines.OrderBy(l => l.Sequence).Select(l => new ExpenseLineInput
         {
             Kind = l.Kind, Category = l.Category, Description = l.Description, PartNumber = l.PartNumber,
@@ -71,6 +75,7 @@ public class ExpenseInput : IValidatableObject
         expense.MileageEstimated = Mileage is not null && MileageEstimated;
         expense.Notes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim();
         expense.MotTestId = MotTestId;
+        expense.ServiceRecordId = ServiceRecordId;
 
         var existing = expense.Lines.OrderBy(l => l.Sequence).ToList();
         for (var i = 0; i < Lines.Count; i++)

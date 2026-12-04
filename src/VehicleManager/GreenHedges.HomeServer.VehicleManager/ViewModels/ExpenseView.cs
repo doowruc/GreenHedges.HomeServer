@@ -22,6 +22,11 @@ public class ExpenseView
     public bool MotTestPassed { get; init; }
     public DateOnly? MotTestDate => MotTestCompleted is { } completed ? Services.Reminders.UkDate(completed) : null;
 
+    /// <summary>The service it was for, if any: its id, date and garage.</summary>
+    public int? ServiceRecordId { get; init; }
+    public DateOnly? ServiceDate { get; init; }
+    public string? ServiceGarage { get; init; }
+
     public decimal Net => Lines.Sum(l => l.Net);
     public decimal Vat => Lines.Sum(l => l.Vat);
     public decimal Total => Net + Vat;
@@ -57,6 +62,9 @@ public class ExpenseView
         MotTestId = x.MotTestId,
         MotTestCompleted = x.MotTest != null ? x.MotTest.CompletedDate : null,
         MotTestPassed = x.MotTest != null && x.MotTest.Passed,
+        ServiceRecordId = x.ServiceRecordId,
+        ServiceDate = x.ServiceRecord != null ? x.ServiceRecord.Date : null,
+        ServiceGarage = x.ServiceRecord != null ? x.ServiceRecord.Garage : null,
         Lines = x.Lines.OrderBy(l => l.Sequence).Select(l => new ExpenseLineView
         {
             Kind = l.Kind, Category = l.Category, Description = l.Description, PartNumber = l.PartNumber,

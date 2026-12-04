@@ -274,6 +274,20 @@ public class BackupFileTests
         Assert.Contains("Expense 11's MOT test (98) isn't in the backup.", error);
     }
 
+    [Fact]
+    public void Rejects_an_expenses_service_thats_missing_or_another_vehicles()
+    {
+        var error = ReadError(Sample(b => b with
+        {
+            Vehicles = [.. b.Vehicles, b.Vehicles[0] with { Id = 3, RegistrationNumber = "OTHER 1" }],
+            ServiceRecords = [new() { Id = 9, VehicleId = 3, Date = new DateOnly(2026, 1, 1), Mileage = 1000, Garage = "Main Dealer" }],
+            Expenses = [new() { Id = 10, VehicleId = 2, Date = new DateOnly(2026, 5, 1), Supplier = "Shop", ServiceRecordId = 9 },
+                        new() { Id = 11, VehicleId = 2, Date = new DateOnly(2026, 5, 1), Supplier = "Shop", ServiceRecordId = 98 }]
+        }));
+        Assert.Contains("Expense 10's service (9) is another vehicle's.", error);
+        Assert.Contains("Expense 11's service (98) isn't in the backup.", error);
+    }
+
     private static InsurancePolicyBackup Policy(int ownerId = 1) => new()
     {
         Id = 8, OwnerId = ownerId, StartDate = new DateTime(2026, 11, 5, 14, 32, 0), EndDate = new DateTime(2027, 11, 4, 23, 59, 0),

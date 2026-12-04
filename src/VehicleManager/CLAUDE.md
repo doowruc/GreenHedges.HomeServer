@@ -222,6 +222,11 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
   and a test is on the date or up to 14 days before, until changed by hand. The MOT tab lists each test's expenses
   (`MotTestView.Expenses`, with `ExpenseView.MotTotal`/`OtherTotal`); the backup has `ExpenseBackup.MotTestId`,
   checked to be the same vehicle's test.
+- Services the same way (`Expense.ServiceRecordId`, `ClientSetNull`; `ServiceOption`; the form's shared `linkPicker`
+  script picks one for a Servicing line, and a service's estimated mileage fills in as estimated). The service Delete
+  page unlinks its expenses and deletes it in one transaction (inside the execution strategy), and says the expenses
+  stay; a restore deletes expenses before services. The service history's Cost column (`ServiceRecordView.Expenses`,
+  `Cost`) lists each linked expense's total, opening its dialog.
 
 **Insurance policies** (`/Insurance`, a top-level nav link)
 - `InsurancePolicy` belongs to an `Owner` (the policyholder; FK `Restrict`, so an owner with policies can't be

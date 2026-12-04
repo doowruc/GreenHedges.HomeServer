@@ -15,6 +15,10 @@ public class ServiceRecordView
     public bool UnderPreviousOwner { get; init; }
     public bool MileageEstimated { get; init; }
 
+    /// <summary>The expenses for this service (set by the vehicle page), and what they came to.</summary>
+    public List<ExpenseView> Expenses { get; set; } = [];
+    public decimal Cost => Expenses.Sum(x => x.Total);
+
     /// <summary>The garage and its location, e.g. "Main Dealer, Leeds".</summary>
     public string GarageAndLocation => GarageLocation is { } location ? $"{Garage}, {location}" : Garage;
 

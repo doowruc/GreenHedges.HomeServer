@@ -61,7 +61,7 @@ public class BackupService(AppDbContext db)
         Expenses = await db.Expenses.OrderBy(x => x.Id).Select(x => new ExpenseBackup
         {
             Id = x.Id, VehicleId = x.VehicleId, Date = x.Date, Supplier = x.Supplier, InvoiceNumber = x.InvoiceNumber,
-            Mileage = x.Mileage, MileageEstimated = x.MileageEstimated, Notes = x.Notes, MotTestId = x.MotTestId,
+            Mileage = x.Mileage, MileageEstimated = x.MileageEstimated, Notes = x.Notes, MotTestId = x.MotTestId, ServiceRecordId = x.ServiceRecordId,
             AddedDate = x.AddedDate, AddedBy = x.AddedBy, ModifiedDate = x.ModifiedDate, ModifiedBy = x.ModifiedBy
         }).ToListAsync(),
         ExpenseLines = await db.ExpenseLines.OrderBy(l => l.ExpenseId).ThenBy(l => l.Sequence).Select(l => new ExpenseLineBackup
@@ -131,6 +131,7 @@ public class BackupService(AppDbContext db)
             // MOT tests (with their defects), expenses (with their lines), values and insurance policy vehicles go with their vehicles (FK cascade), so restored due dates are reminded about afresh.
             await db.FuelEntryStops.ExecuteDeleteAsync();
             await db.FuelEntries.ExecuteDeleteAsync();
+            await db.Expenses.ExecuteDeleteAsync();   // before the services they can link to (their lines cascade)
             await db.ServiceRecords.ExecuteDeleteAsync();
             await db.Claims.ExecuteDeleteAsync();   // they stop their owners being deleted
             await db.Vehicles.ExecuteDeleteAsync();
@@ -171,12 +172,13 @@ public class BackupService(AppDbContext db)
             VoucherPerLitre = f.VoucherPerLitre, TripAverageMpg = f.TripAverageMpg, TripMiles = f.TripMiles,
             Range = f.Range, Odometer = f.Odometer, Notes = f.Notes
         }));
+        var services = backup.ServiceRecords.ToDictionary(s => s.Id, s => Audited(s, new ServiceRecord
+        {
+            Date = s.Date, Mileage = s.Mileage, Garage = s.Garage, GarageLocation = s.GarageLocation, UnderPreviousOwner = s.UnderPreviousOwner,
+            MileageEstimated = s.MileageEstimated
+        }));
         foreach (var s in backup.ServiceRecords)
-            vehicles[s.VehicleId].ServiceRecords.Add(Audited(s, new ServiceRecord
-            {
-                Date = s.Date, Mileage = s.Mileage, Garage = s.Garage, GarageLocation = s.GarageLocation, UnderPreviousOwner = s.UnderPreviousOwner,
-                MileageEstimated = s.MileageEstimated
-            }));
+            vehicles[s.VehicleId].ServiceRecords.Add(services[s.Id]);
         var expenses = backup.Expenses.ToDictionary(x => x.Id, x => Audited(x, new Expense
         {
             Date = x.Date, Supplier = x.Supplier, InvoiceNumber = x.InvoiceNumber, Mileage = x.Mileage,
@@ -224,6 +226,8 @@ public class BackupService(AppDbContext db)
             vehicles[t.VehicleId].MotTests.Add(motTests[t.Id]);
         foreach (var x in backup.Expenses.Where(x => x.MotTestId is not null))
             expenses[x.Id].MotTest = motTests[x.MotTestId!.Value];
+        foreach (var x in backup.Expenses.Where(x => x.ServiceRecordId is not null))
+            expenses[x.Id].ServiceRecord = services[x.ServiceRecordId!.Value];
         foreach (var d in backup.MotDefects)
             motTests[d.MotTestId].Defects.Add(Audited(d, new MotDefect { Sequence = d.Sequence, Type = d.Type, Text = d.Text, Dangerous = d.Dangerous }));
         foreach (var s in backup.FuelEntryStops)

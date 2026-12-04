@@ -4,6 +4,7 @@
     var kinds = Enum.GetValues<ExpenseLineKind>().Select(k => new SelectListItem(k.ToString(), k.ToString())).ToList();
     var categories = Enum.GetValues<ExpenseCategory>().Select(c => new SelectListItem(ExpenseView.CategoryName(c), c.ToString())).ToList();
     var motTests = ViewData["MotTests"] as List<MotTestOption> ?? [];
+    var services = ViewData["Services"] as List<ServiceOption> ?? [];
 }
 <input type="hidden" asp-for="RowVersion" />
 <div class="row g-3" id="expense-fields" data-suppliers="@ViewData["Suppliers"]">
@@ -47,6 +48,21 @@
                 }
             </select>
             <span asp-validation-for="MotTestId" class="text-danger small"></span>
+        </div>
+    }
+    @if (services.Count > 0 || Model.ServiceRecordId is not null)
+    {
+        @* As the MOT test, for a Servicing line. A service's mileage may be an estimate, and fills in as one. *@
+        <div class="col-md-3">
+            <label asp-for="ServiceRecordId" class="form-label"></label>
+            <select asp-for="ServiceRecordId" class="form-select">
+                <option value="">None</option>
+                @foreach (var x in services)
+                {
+                    <option value="@x.Id" data-date="@x.Date.ToString("yyyy-MM-dd")" data-miles="@x.Mileage" data-estimated="@(x.MileageEstimated ? "true" : "false")">@x.Label</option>
+                }
+            </select>
+            <span asp-validation-for="ServiceRecordId" class="text-danger small"></span>
         </div>
     }
     <div class="col-12">
@@ -132,41 +148,44 @@
             basis: $('mileage-estimate-basis'), estimated: $('Expense_MileageEstimated')
         });
 
-        // The MOT test: with an MOT line, the test on the date or up to 14 days before it (the latest), until one is chosen
-        // by hand (an expense already linked counts as chosen). A chosen test fills in an empty mileage with its reading.
-        const motTest = $('Expense_MotTestId');
-        if (motTest) {
-            let pickedByHand = !!motTest.value;
+        // The MOT test and service: with an MOT (or Servicing) line, the latest on the date or up to 14 days before it,
+        // until one is chosen by hand (an expense already linked counts as chosen). A chosen one fills in an empty
+        // mileage with its reading (estimated if the service's was).
+        const linkPicker = (select, category) => {
+            if (!select) return;
+            let pickedByHand = !!select.value;
             const fillMileage = () => {
-                const miles = motTest.selectedOptions[0]?.dataset.miles;
-                if (miles && !$('Expense_Mileage').value) {
-                    $('Expense_Mileage').value = miles;
-                    $('Expense_MileageEstimated').checked = false;
+                const option = select.selectedOptions[0];
+                if (option?.dataset.miles && !$('Expense_Mileage').value) {
+                    $('Expense_Mileage').value = option.dataset.miles;
+                    $('Expense_MileageEstimated').checked = option.dataset.estimated === 'true';
                 }
             };
             const suggest = () => {
                 if (pickedByHand) return;
                 const date = $('Expense_Date').value;
-                const hasMotLine = [...document.querySelectorAll('.line-category')].some(c => c.value === 'Mot');
+                const hasLine = [...document.querySelectorAll('.line-category')].some(c => c.value === category);
                 let pick = '';
-                if (date && hasMotLine) {
+                if (date && hasLine) {
                     const from = new Date(date); from.setUTCDate(from.getUTCDate() - 14);
                     const earliest = from.toISOString().slice(0, 10);
                     // Newest first, so the first match is the latest (a same-day retest's pass before its failure).
-                    pick = [...motTest.options].find(o => o.dataset.date && o.dataset.date <= date && o.dataset.date >= earliest)?.value ?? '';
+                    pick = [...select.options].find(o => o.dataset.date && o.dataset.date <= date && o.dataset.date >= earliest)?.value ?? '';
                 }
-                if (motTest.value !== pick) {
-                    motTest.value = pick;
+                if (select.value !== pick) {
+                    select.value = pick;
                     fillMileage();
                 }
             };
-            motTest.addEventListener('change', () => { pickedByHand = true; fillMileage(); });
+            select.addEventListener('change', () => { pickedByHand = true; fillMileage(); });
             $('Expense_Date').addEventListener('change', suggest);
             fields.addEventListener('change', e => { if (e.target.matches('.line-category')) suggest(); });
             // After the line script below has added or removed the line.
             fields.addEventListener('click', e => { if (e.target.closest('#add-line, .remove-line')) setTimeout(suggest); });
             suggest();
-        }
+        };
+        linkPicker($('Expense_MotTestId'), 'Mot');
+        linkPicker($('Expense_ServiceRecordId'), 'Servicing');
 
         // Each line's total, and the invoice's net, VAT and total, as the amounts are typed.
         const lines = $('expense-lines').tBodies[0];

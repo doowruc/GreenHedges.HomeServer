@@ -49,6 +49,9 @@ public abstract class ExpensePageModel(AppDbContext db) : PageModel
         suppliers.AddRange(await db.ServiceRecords.Select(s => s.Garage).Distinct().ToListAsync());
         ViewData["Suppliers"] = JsonSerializer.Serialize(suppliers.Distinct(StringComparer.OrdinalIgnoreCase).Order());
         ViewData["MotTests"] = await MotTestOptionsAsync();
+        ViewData["Services"] = await db.ServiceRecords.Where(s => s.VehicleId == VehicleId)
+            .OrderByDescending(s => s.Date).ThenByDescending(s => s.Id)
+            .Select(s => new ServiceOption(s.Id, s.Date, s.Garage, s.Mileage, s.MileageEstimated)).ToListAsync();
     }
 
     /// <summary>The vehicle's MOT tests, newest first (a same-day retest's pass before its failure), for the form's MOT test choice.</summary>
@@ -58,7 +61,8 @@ public abstract class ExpensePageModel(AppDbContext db) : PageModel
 
     /// <summary>
     /// Checks what the attributes can't: an expense can't be after the vehicle went, or in the future, and its MOT test
-    /// must be one of the vehicle's. Without a mileage, a linked test's recorded mileage is used.
+    /// and service must be the vehicle's. Without a mileage, a linked test's recorded mileage is used, or else a linked
+    /// service's (estimated if the service's was).
     /// </summary>
     protected async Task ValidateAsync(ExpenseInput input, string prefix)
     {
@@ -73,6 +77,16 @@ public abstract class ExpensePageModel(AppDbContext db) : PageModel
                 input.Mileage = MileageTrend.Miles(odometer, test.OdometerInKilometres);
                 input.MileageEstimated = false;
             }
+        }
+
+        if (input.ServiceRecordId is { } serviceId)
+        {
+            var service = await db.ServiceRecords.Where(s => s.Id == serviceId && s.VehicleId == VehicleId)
+                .Select(s => new { s.Mileage, s.MileageEstimated }).FirstOrDefaultAsync();
+            if (service is null)
+                ModelState.AddModelError($"{prefix}.ServiceRecordId", "Choose one of this vehicle's services.");
+            else if (input.Mileage is null)
+                (input.Mileage, input.MileageEstimated) = (service.Mileage, service.MileageEstimated);
         }
 
         if (input.Date is not { } date) return;
