@@ -2,6 +2,9 @@
 @functions {
     // Show an empty box rather than "0" for a new fill-up.
     static string Blank(decimal d) => d == 0 ? "" : d.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+    // The odometer checks' readings, for the script (OdometerCheck makes the same checks on save).
+    static string? Odo(GreenHedges.HomeServer.VehicleManager.Services.OdometerCheck.Reading? r) => r?.Odometer.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    static string? When(GreenHedges.HomeServer.VehicleManager.Services.OdometerCheck.Reading? r) => r?.Date.ToString("dd/MM/yyyy");
 }
 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 <input type="hidden" asp-for="Entry.RowVersion" />
@@ -106,6 +109,23 @@
             </div>
         }
     </div>
+    @* Odd odometer readings: updated as you type; after a save with one, the server's warnings and Save anyway. *@
+    <div class="col-12">
+        <div id="odo-warnings" class="alert alert-warning py-2 mb-0@(Model.OdometerWarnings.Count == 0 ? " d-none" : "")" role="alert"
+             data-prev-odo="@Odo(Model.PreviousReading)" data-prev-date="@When(Model.PreviousReading)"
+             data-next-odo="@Odo(Model.NextReading)" data-next-date="@When(Model.NextReading)"
+             data-full-odo="@Odo(Model.LastFullReading)" data-full-date="@When(Model.LastFullReading)"
+             data-tolerance="@GreenHedges.HomeServer.VehicleManager.Services.OdometerCheck.TripTolerance">
+            <i class="bi bi-exclamation-triangle me-1"></i>Check the odometer and trip miles:
+            <ul class="mb-0 ps-4" id="odo-warning-list">
+                @foreach (var warning in Model.OdometerWarnings) { <li>@warning</li> }
+            </ul>
+            @if (Model.OdometerWarnings.Count > 0)
+            {
+                <button type="submit" name="ConfirmedReading" value="@Model.ReadingKey" class="btn btn-sm btn-warning mt-2" id="save-anyway">Save anyway</button>
+            }
+        </div>
+    </div>
     <div class="col-12">
         <label asp-for="Entry.Notes" class="form-label"></label>
         <textarea asp-for="Entry.Notes" class="form-control" rows="2"></textarea>
@@ -135,6 +155,28 @@
             const prev = hint ? parseFloat(hint.dataset.prevOdo) : NaN;
             if (odo && !isNaN(prev)) msg += `${msg ? ' · ' : ''}Odometer change since last fill-up: ${(odo - prev).toLocaleString('en-GB')} miles`;
             $('calc-mpg').textContent = msg;
+            checkOdometer(odo, miles);
+        }
+
+        // The same checks as OdometerCheck makes on save, with the same wording.
+        function checkOdometer(odo, miles) {
+            const box = $('odo-warnings'), d = box.dataset, n = v => v.toLocaleString('en-GB');
+            const reading = key => d[key + 'Odo'] ? { odo: parseInt(d[key + 'Odo']), date: d[key + 'Date'] } : null;
+            const prev = reading('prev'), next = reading('next'), full = reading('full');
+            const warnings = [];
+            if (odo) {
+                if (prev && odo < prev.odo) warnings.push(`The odometer is lower than the previous fill-up's: ${n(prev.odo)} miles on ${prev.date}.`);
+                if (next && odo > next.odo) warnings.push(`The odometer is higher than the next fill-up's: ${n(next.odo)} miles on ${next.date}.`);
+                if (miles > 0 && full && odo >= full.odo) {
+                    const change = odo - full.odo, gap = miles - change;
+                    if (Math.abs(gap) > parseInt(d.tolerance))
+                        warnings.push(`Trip miles (${miles.toFixed(1)}) are ${Math.abs(gap).toFixed(1)} miles ${gap > 0 ? 'more' : 'fewer'} than the odometer `
+                            + `change since the last full fill-up (${n(change)} miles from ${n(full.odo)} on ${full.date}).`);
+                }
+            }
+            const list = $('odo-warning-list');
+            list.replaceChildren(...warnings.map(w => Object.assign(document.createElement('li'), { textContent: w })));
+            box.classList.toggle('d-none', warnings.length === 0);
         }
         document.querySelectorAll('input').forEach(i => i.addEventListener('input', update));
         update();

@@ -39,6 +39,23 @@ public abstract class FuelFormPageModel(AppDbContext db, FuelStops stops) : Page
     /// </summary>
     public decimal PendingPartialLitres { get; private set; }
 
+    /// <summary>The odometer readings it's checked against (<see cref="OdometerCheck"/>); the form's script checks the same.</summary>
+    public OdometerCheck.Reading? PreviousReading { get; private set; }
+    public OdometerCheck.Reading? NextReading { get; private set; }
+    public OdometerCheck.Reading? LastFullReading { get; private set; }
+
+    /// <summary>After a save with an odd odometer reading: what's odd about it. The form asks to save anyway.</summary>
+    public List<string> OdometerWarnings { get; private set; } = [];
+
+    /// <summary>
+    /// Posted by the form's Save anyway button: the <see cref="ReadingKey"/> the warnings were for. A save with
+    /// anything checked changed since is checked again.
+    /// </summary>
+    [BindProperty]
+    public string? ConfirmedReading { get; set; }
+
+    public string ReadingKey => $"{Entry.VehicleId}|{Entry.Date:yyyy-MM-dd}|{Entry.Odometer}|{Entry.TripMiles}|{Entry.PartialFill}";
+
     /// <param name="editingId">The fill-up being edited, so it isn't treated as its own previous fill-up.</param>
     protected async Task LoadLookupsAsync(int? editingId = null)
     {
@@ -58,22 +75,43 @@ public abstract class FuelFormPageModel(AppDbContext db, FuelStops stops) : Page
         // The form always shows at least one brand/station row.
         if (Entry.Stops.Count == 0) Entry.Stops.Add(new FuelStopInput());
 
-        if (Entry.VehicleId != 0)
-        {
-            PreviousEntry = await db.FuelEntries
-                .Where(f => f.VehicleId == Entry.VehicleId && f.Id != editingId && f.Date <= Entry.Date)
-                .OrderByDescending(f => f.Date).ThenByDescending(f => f.Id)
-                .Select(f => new PreviousFillUp(f.Date, f.Odometer))
-                .FirstOrDefaultAsync();
+        await LoadReadingsAsync(editingId);
+    }
 
-            var before = await db.FuelEntries
-                .Where(f => f.VehicleId == Entry.VehicleId && f.Id != editingId && f.Date <= Entry.Date)
-                .OrderByDescending(f => f.Date).ThenByDescending(f => f.Id)
-                .Select(f => new { f.PartialFill, f.Litres })
-                .Take(50)
-                .ToListAsync();
-            PendingPartialLitres = before.TakeWhile(f => f.PartialFill).Sum(f => f.Litres);
-        }
+    /// <summary>The vehicle's fill-ups either side of this one: in date order, then as added (a new one goes last on its day).</summary>
+    private async Task LoadReadingsAsync(int? editingId)
+    {
+        if (Entry.VehicleId == 0) return;
+        var (date, vehicleId) = (Entry.Date, Entry.VehicleId);
+        var others = db.FuelEntries.Where(f => f.VehicleId == vehicleId && f.Id != editingId);
+        var before = others.Where(f => f.Date < date || (f.Date == date && (editingId == null || f.Id < editingId)))
+            .OrderByDescending(f => f.Date).ThenByDescending(f => f.Id);
+        var after = others.Where(f => f.Date > date || (f.Date == date && editingId != null && f.Id > editingId))
+            .OrderBy(f => f.Date).ThenBy(f => f.Id);
+
+        PreviousEntry = await before.Select(f => new PreviousFillUp(f.Date, f.Odometer)).FirstOrDefaultAsync();
+        PreviousReading = await before.Where(f => f.Odometer != null)
+            .Select(f => new OdometerCheck.Reading(f.Date, f.Odometer!.Value)).FirstOrDefaultAsync();
+        NextReading = await after.Where(f => f.Odometer != null)
+            .Select(f => new OdometerCheck.Reading(f.Date, f.Odometer!.Value)).FirstOrDefaultAsync();
+        // The trip was reset at the last full fill-up, so without a reading there, there's nothing to compare it with.
+        var lastFull = await before.Where(f => !f.PartialFill).Select(f => new { f.Date, f.Odometer }).FirstOrDefaultAsync();
+        LastFullReading = lastFull?.Odometer is { } odometer ? new OdometerCheck.Reading(lastFull.Date, odometer) : null;
+
+        var latest = await before.Select(f => new { f.PartialFill, f.Litres }).Take(50).ToListAsync();
+        PendingPartialLitres = latest.TakeWhile(f => f.PartialFill).Sum(f => f.Litres);
+    }
+
+    /// <summary>
+    /// Whether the odometer reading looks wrong and hasn't been confirmed with Save anyway: if so, the page shows the
+    /// form again with <see cref="OdometerWarnings"/> (call <see cref="LoadLookupsAsync"/> first). Call once the input is valid.
+    /// </summary>
+    protected async Task<bool> NeedsOdometerConfirmationAsync(int? editingId = null)
+    {
+        await LoadReadingsAsync(editingId);
+        OdometerWarnings = OdometerCheck.Warnings(Entry.Odometer, Entry.TripMiles, PreviousReading, NextReading, LastFullReading);
+        if (ConfirmedReading == ReadingKey) OdometerWarnings = [];
+        return OdometerWarnings.Count > 0;
     }
 
     protected async Task ValidateAsync()

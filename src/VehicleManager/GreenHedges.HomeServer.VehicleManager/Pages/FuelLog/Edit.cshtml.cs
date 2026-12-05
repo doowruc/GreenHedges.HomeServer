@@ -24,7 +24,7 @@ public class EditModel(AppDbContext db, FuelStops stops) : FuelFormPageModel(db,
         if (existing is null) return NotFound();
 
         await ValidateAsync();
-        if (!ModelState.IsValid)
+        if (!ModelState.IsValid || await NeedsOdometerConfirmationAsync(id))
         {
             await LoadLookupsAsync(id);
             return Page();

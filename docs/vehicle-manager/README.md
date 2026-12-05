@@ -305,6 +305,12 @@ with hover text giving the tank's litres and cost. Its form's preview adds the p
 the latest partial fill-ups until a full one follows them, and the MPG chart's dash line skips them. Fill-ups are full
 unless ticked, so imports and earlier backups are full fill-ups.
 
+**Odometer checks:** as you type, the form warns when the odometer is lower than the previous fill-up's, higher than
+the next one's (adding or editing an older fill-up), or more than 10 miles away from the trip miles' change since the
+last full fill-up (where the trip was reset). Saving a reading like that brings the form back once with the warnings
+and a **Save anyway** button; change anything checked and it's checked again. Nothing is refused, as a reading can be
+right (e.g. after a replaced instrument cluster).
+
 **Fuel Brands** – under **Manage** in the navigation bar (per user): rename, merge duplicates (e.g. a
 misspelling) into the right one, or delete unused ones. Each fuel brand has its own **Stations** page
 (e.g. Fuel Brands › Shell) to rename, merge or delete that brand's stations. Every station belongs to a
