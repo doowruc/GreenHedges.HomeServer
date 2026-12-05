@@ -7,9 +7,8 @@ working as it does now. If it isn't worth it, removing it is one container and t
 
 **Status:** deployed and set up 2026-11-24, with Hue, the Tapo hub and the Tapo and Kasa Wi-Fi devices (the Tapo plugs
 2026-11-28), areas, a
-dashboard, the app and a low battery alert, with a cross-brand automation tested and then removed (steps 1-4 and 6 done, step 5 mostly: see "Steps"). **Early verdict
-(2026-11-24): likely keep**, subject to the disk-write check about 2026-12-01 (see "Verdict so far"); the trial runs
-to about 2026-12-15.
+dashboard, the app and a low battery alert, with a cross-brand automation tested and then removed (steps 1-4 and 6 done, step 5 mostly: see "Steps"). **Verdict
+(2026-12-05): keep.** The disk-write check passed: HA writes about 1.5 GB a day (see "Verdict").
 
 ## Why, and what it should show
 
@@ -20,21 +19,26 @@ Today each brand has its own app (Hue, Tapo, Eufy, and since 2026-11-28 Tado) an
   one brand driving another)?
 - **Cost:** memory, disk writes and upkeep (HA releases monthly) on the server.
 
-### Verdict so far (2026-11-24)
+### Verdict (2026-12-05)
 
-**Likely keep.** The early answers, after the first day:
+**Keep.** The early answers (2026-11-24) said likely keep, subject to the cost; the cost check settled it:
 
 - **One app: yes.** HA's app and the **Home** dashboard control the Hue and Tapo lights together, so it replaces the
   Hue and Tapo apps day to day, and it passes the household test. Alexa stays for voice.
 - **Automations: proven.** A Hue switch press drove a Kasa lamp within milliseconds (tested, then removed as not
   wanted in that room), and a low battery alert across both brands runs daily. Automations that Hue can run alone stay
   on the bridge (see "Decided").
-- **Cost: still to check.** Memory (capped at 1 GB: check with `docker stats`, HOST-SETUP §7) and **disk writes**,
-  the main question (the NVMe is at 57% of
-  its rated writes). Compare with the baseline about **2026-12-01**: if HA adds little, keep it; if a lot, trim the
-  recorder first.
+- **Cost: small.** **Disk writes**, the main question (the NVMe is at 57% of its rated writes): HA's own container
+  wrote 10.2 GB to the NVMe in its first full week (2026-11-28 to 2026-12-05), about **1.5 GB a day**, or roughly
+  0.55 TB a year, against the server's usual 16 GB a day. The recorder's database grew to 109 MB. The figure that
+  decides is HA's own (its cgroup's `io.stat`), not the drive's total: another trial (the media server) wrote to the
+  same drive that week, so the total no longer isolates HA. The rate crept up (1.1, 1.3, 1.5 GB a day) while the
+  recorder filled its 10 days of history, and should level off now. **Memory:** the container sits at its 1 GB cap,
+  the kernel reclaiming cache, with no out-of-memory kills; HA's own memory is about 580 MB and has grown over the
+  week, so it's worth watching (raise the cap to 1.5 GB if it keeps climbing). Upkeep: monthly releases, the first
+  (2026.12.0) next.
 
-**If kept** (step 7): the full backups (an off-site copy by a `home-assistant-backup.timer`, its IAM user, a
+**Next** (step 7): the 2026.12.0 upgrade, then the full backups (an off-site copy by a `home-assistant-backup.timer`, its IAM user, a
 healthchecks.io check and the Mac's pull, as for FreshRSS), then the next stage as wanted (the Tado X, Eufy, the ZBT-1).
 
 ## Scope
@@ -102,7 +106,10 @@ healthchecks.io check and the Mac's pull, as for FreshRSS), then the next stage 
   they're high. **Baseline (2026-11-24):** the drive's total written noted (private notes) and the recorder's database
   at 600 KB; compare after a week (about 2026-12-01). The week isn't uniform: from 2026-11-28 the two Tapo plugs'
   energy sensors (power, voltage, current, energy used), which change often, add recorder writes to its last days.
-  If writes look high, exclude those sensors from the recorder first.
+  If writes look high, exclude those sensors from the recorder first. **Checked 2026-12-05:** about 1.5 GB a day from
+  HA's own container, plugs included, so nothing excluded (see "Verdict"). Measure HA's own writes, not the drive's
+  total, while other services are changing; and `docker stats`' block I/O counts each write once per layer (the
+  NVMe, the encrypted root and its volume), so it reads three times the real figure here.
 - **Hue dimmer batteries:** most of the dimmer switches reported 0-5% battery on the first day. Check one in the Hue
   app before replacing them: the readings may be stale.
 
@@ -232,9 +239,8 @@ Done so far is marked **(done)**, with what was found.
    - **To do:** more automations as they come up.
 6. **(done) Notes:** `SERVER.md` (port 8123, folders, the service row, history) and the device addresses in the
    private notes, with the devices' names in HA, the areas and the dashboard.
-7. **After about three weeks: decide.** Keep it (then backups as above, and the next stage: Tapo buttons, the Tado X, Eufy,
-   Alexa or the ZBT-1) or remove it. **Early verdict: likely keep** (see "Verdict so far"); the disk-write check about
-   2026-12-01 decides.
+7. **(done 2026-12-05) Decide: keep** (see "Verdict"). Next: the 2026.12.0 upgrade, backups as above, then the next
+   stage as wanted: Tapo buttons, the Tado X, Eufy, Alexa or the ZBT-1.
 
 ## Removing it
 
