@@ -56,7 +56,7 @@ between the children.
 |---|---|
 | `Child` | The user-owned root (`IUserOwned`, per-user query filter): name and display order |
 | `Christmas` | The user-owned year: the year (unique per user) and an optional **budget per child** (`decimal(10,2)`) |
-| `Purchase` | Belongs to a Christmas and a child: **item**; optional **shop** and **date**; **price** (`decimal(10,2)`, the full price of one); **quantity** (whole number, default 1); **split with Mum** and **split with birthday** (both `bool`) |
+| `Purchase` | Belongs to a Christmas and a child: **item**; optional **shop** and **date**; **price** (`decimal(10,2)`, the full price of one); **quantity** (whole number, default 1); **split with Mum** and **split with birthday** (both `bool`); **online** (`bool`) and, if so, an optional **delivered** date |
 
 Every table inherits `AuditedEntity`. A child with purchases can't be deleted (FK `Restrict`); deleting a Christmas
 deletes its purchases, after a confirmation that says how many.
@@ -78,7 +78,8 @@ The cash works for any number of children, though there are two.
 
 - **Christmas** (the home page, this year by default): a card per child with spent, presents, cash and total, and the
   budget if set; the add-purchase form (child, item, shop, date defaulting to today, price, quantity and the two split
-  boxes, with the share shown as you type); the purchases, newest first, with edit and delete. A picker to move
+  boxes, with the share shown as you type, and Online, which shows a delivered date); the purchases, newest first,
+  with edit and delete, and an Arrived button on an online one not yet delivered. A picker to move
   between years, and to start a new one (with the budget, optional).
 - **History:** a table of every year: each child's spent, cash and total, and the year's total.
 - **Children:** add, rename, reorder; delete while they have no purchases.

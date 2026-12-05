@@ -32,6 +32,13 @@ public class PurchaseInput
     [Display(Name = "Split with birthday")]
     public bool SplitWithBirthday { get; set; }
 
+    [Display(Name = "Online")]
+    public bool Online { get; set; }
+
+    /// <summary>When it arrived, if it's <see cref="Online"/> and has; ignored (and cleared) if it isn't online.</summary>
+    [Display(Name = "Delivered (optional)")]
+    public DateOnly? Delivered { get; set; }
+
     /// <summary>The Christmas it belongs to. Only the edit form asks; adding uses the page's year.</summary>
     [Range(2000, 2999, ErrorMessage = "The year must be between 2000 and 2999."), Display(Name = "Christmas")]
     public int Year { get; set; }
@@ -42,7 +49,7 @@ public class PurchaseInput
     public static PurchaseInput From(Purchase p, int year) => new()
     {
         ChildId = p.ChildId, Item = p.Item, Shop = p.Shop, Date = p.Date, Price = p.Price, Quantity = p.Quantity,
-        SplitWithMum = p.SplitWithMum, SplitWithBirthday = p.SplitWithBirthday, Year = year, RowVersion = p.RowVersion
+        SplitWithMum = p.SplitWithMum, SplitWithBirthday = p.SplitWithBirthday, Online = p.Online, Delivered = p.Delivered, Year = year, RowVersion = p.RowVersion
     };
 
     /// <summary>Copies everything but the Christmas (and the row version) to the entity.</summary>
@@ -56,5 +63,7 @@ public class PurchaseInput
         purchase.Quantity = Quantity;
         purchase.SplitWithMum = SplitWithMum;
         purchase.SplitWithBirthday = SplitWithBirthday;
+        purchase.Online = Online;
+        purchase.Delivered = Online ? Delivered : null;
     }
 }

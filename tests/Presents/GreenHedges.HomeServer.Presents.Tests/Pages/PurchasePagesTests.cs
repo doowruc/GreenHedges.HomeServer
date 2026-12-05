@@ -26,7 +26,7 @@ public class PurchasePagesTests(AppFactory app) : DatabaseTest, IClassFixture<Ap
     }
 
     private static Dictionary<string, string> Fields(int childId, string item = "Jigsaw", string price = "12.50", string date = "",
-        string shop = "", string quantity = "1", bool mum = false, bool birthday = false)
+        string shop = "", string quantity = "1", bool mum = false, bool birthday = false, bool online = false, string delivered = "")
     {
         var fields = new Dictionary<string, string>
         {
@@ -35,6 +35,8 @@ public class PurchasePagesTests(AppFactory app) : DatabaseTest, IClassFixture<Ap
         };
         if (mum) fields["Purchase.SplitWithMum"] = "true";
         if (birthday) fields["Purchase.SplitWithBirthday"] = "true";
+        if (online) fields["Purchase.Online"] = "true";
+        if (delivered != "") fields["Purchase.Delivered"] = delivered;
         return fields;
     }
 
@@ -121,6 +123,124 @@ public class PurchasePagesTests(AppFactory app) : DatabaseTest, IClassFixture<Ap
         await using var db = Db();
         Assert.False(await db.Purchases.AnyAsync());
         Assert.False(await db.Christmases.AnyAsync());
+    }
+
+    /// <summary>The presents table's Delivered cells, in row order.</summary>
+    private static List<string> DeliveredCells(PageResponse page) =>
+        Regex.Matches(page.Html, "<td[^>]*data-delivered>(.*?)</td>", RegexOptions.Singleline)
+            .Select(c => Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(c.Groups[1].Value, "<[^>]+>", " ")), @"\s+", " ").Trim())
+            .ToList();
+
+    [DatabaseFact]
+    public async Task Delivered_is_hidden_until_online_is_ticked()
+    {
+        await ChildrenAsync();
+        var html = (await app.ClientFor(UserId).GetAsync("/")).Html;
+
+        Assert.Contains("name=\"Purchase.Online\"", html);
+        Assert.Matches("data-delivered hidden=\"hidden\"", html);
+    }
+
+    [DatabaseFact]
+    public async Task An_online_present_keeps_its_delivery_date_and_one_that_isnt_online_has_none()
+    {
+        var (ash, bea) = await ChildrenAsync();
+        var client = app.ClientFor(UserId);
+
+        await AddAsync(client, "/2024", Fields(ash, "Kite", date: "2024-11-01", online: true, delivered: "2024-11-05"));
+        await AddAsync(client, "/2024", Fields(bea, "Book", date: "2024-11-02", delivered: "2024-11-06"));   // not online
+
+        var page = await client.GetAsync("/2024");
+        Assert.Equal(["", "5 Nov"], DeliveredCells(page));   // Book (2 Nov) first, then Kite
+        await using var db = Db();
+        Assert.Equal((true, new DateOnly(2024, 11, 5)), await db.Purchases.Where(p => p.Item == "Kite").Select(p => ValueTuple.Create(p.Online, p.Delivered)).SingleAsync());
+        Assert.Equal((false, (DateOnly?)null), await db.Purchases.Where(p => p.Item == "Book").Select(p => ValueTuple.Create(p.Online, p.Delivered)).SingleAsync());
+    }
+
+    [DatabaseTheory]
+    [InlineData("2999-01-01", "The delivery date can't be in the future.")]
+    [InlineData("2024-10-31", "It can't have been delivered before it was bought.")]
+    public async Task A_delivery_date_that_cant_be_right_is_refused(string delivered, string error)
+    {
+        var (ash, _) = await ChildrenAsync();
+
+        var page = await AddAsync(app.ClientFor(UserId), "/2024", Fields(ash, date: "2024-11-01", online: true, delivered: delivered));
+
+        Assert.Contains(error, page.Errors);
+        await using var db = Db();
+        Assert.False(await db.Purchases.AnyAsync());
+    }
+
+    [DatabaseFact]
+    public async Task Editing_sets_the_delivery_date_and_unticking_online_clears_it()
+    {
+        var (ash, _) = await ChildrenAsync();
+        int id;
+        await using (var db = Db())
+            id = (await TestData.AddPurchaseAsync(db, await TestData.AddChristmasAsync(db, 2024), await db.Children.FirstAsync(c => c.Id == ash),
+                date: new DateOnly(2024, 11, 1), online: true)).Id;
+        var client = app.ClientFor(UserId);
+        var url = $"/Purchases/Edit/{id}";
+
+        var form = await client.GetAsync(url);
+        Assert.DoesNotMatch("data-delivered hidden", form.Html);
+        await client.PostFormAsync(url, form, new() { ["Purchase.Delivered"] = "2024-11-03" });
+        await using (var db = Db())
+            Assert.Equal(new DateOnly(2024, 11, 3), (await db.Purchases.SingleAsync()).Delivered);
+
+        form = await client.GetAsync(url);
+        Assert.Contains("value=\"2024-11-03\"", form.Html);
+        var unticked = await client.PostFormAsync(url, form, new() { ["Purchase.Online"] = "false" });
+        Assert.Equal(HttpStatusCode.Redirect, unticked.Status);
+        await using var check = Db();
+        Assert.Equal((false, (DateOnly?)null), await check.Purchases.Select(p => ValueTuple.Create(p.Online, p.Delivered)).SingleAsync());
+    }
+
+    [DatabaseFact]
+    public async Task The_tables_button_marks_an_online_present_delivered_today()
+    {
+        var (ash, _) = await ChildrenAsync();
+        int waiting, arrived, inShop;
+        await using (var db = Db())
+        {
+            var christmas = await TestData.AddChristmasAsync(db, 2024);
+            var child = await db.Children.FirstAsync(c => c.Id == ash);
+            waiting = (await TestData.AddPurchaseAsync(db, christmas, child, "Kite", date: new DateOnly(2024, 11, 3), online: true)).Id;
+            arrived = (await TestData.AddPurchaseAsync(db, christmas, child, "Ball", date: new DateOnly(2024, 11, 2), online: true, delivered: new DateOnly(2024, 11, 4))).Id;
+            inShop = (await TestData.AddPurchaseAsync(db, christmas, child, "Book", date: new DateOnly(2024, 11, 1))).Id;
+        }
+        var client = app.ClientFor(UserId);
+        var page = await client.GetAsync("/2024");
+        Assert.Equal(["Arrived", "4 Nov", ""], DeliveredCells(page));
+        Assert.Equal($"/2024?id={waiting}&amp;handler=Delivered", Regex.Match(page.Html, "action=\"([^\"]*handler=Delivered[^\"]*)\"").Groups[1].Value);
+
+        var marked = await client.PostFormAsync($"/2024?id={waiting}&handler=Delivered", page);
+        Assert.Equal((HttpStatusCode.Redirect, "/2024"), (marked.Status, marked.Location));
+        Assert.Contains("Kite arrived today.", (await client.GetAsync("/2024")).Text);
+
+        // One already delivered keeps its date; one that isn't online has nothing to deliver.
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostFormAsync($"/2024?id={arrived}&handler=Delivered", page)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostFormAsync($"/2024?id={inShop}&handler=Delivered", page)).Status);
+
+        await using var check = Db();
+        var delivered = await check.Purchases.OrderBy(p => p.Id).Select(p => p.Delivered).ToListAsync();
+        Assert.Equal([DateOnly.FromDateTime(DateTime.Today), new DateOnly(2024, 11, 4), null], delivered);
+    }
+
+    [DatabaseFact]
+    public async Task Another_users_present_cant_be_marked_delivered()
+    {
+        await ChildrenAsync();
+        int id;
+        await using (var other = TestDatabase.As(NewUser()))
+            id = (await TestData.AddPurchaseAsync(other, await TestData.AddChristmasAsync(other, 2024), await TestData.AddChildAsync(other), online: true)).Id;
+        var client = app.ClientFor(UserId);
+
+        var posted = await client.PostFormAsync($"/2024?id={id}&handler=Delivered", await client.GetAsync("/2024"));
+
+        Assert.Equal(HttpStatusCode.NotFound, posted.Status);
+        await using var check = TestDatabase.As(null);
+        Assert.Null((await check.Purchases.IgnoreQueryFilters().SingleAsync(p => p.Id == id)).Delivered);
     }
 
     [DatabaseFact]

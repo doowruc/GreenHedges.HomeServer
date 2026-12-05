@@ -148,6 +148,9 @@ namespace GreenHedges.HomeServer.Presents.Data.Migrations
                     b.Property<DateOnly?>("Date")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("Delivered")
+                        .HasColumnType("date");
+
                     b.Property<string>("Item")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -160,6 +163,9 @@ namespace GreenHedges.HomeServer.Presents.Data.Migrations
 
                     b.Property<DateTime>("ModifiedDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("Online")
+                        .HasColumnType("bit");
 
                     b.Property<decimal>("Price")
                         .HasPrecision(10, 2)

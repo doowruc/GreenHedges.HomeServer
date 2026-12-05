@@ -4,7 +4,8 @@
     var Purchase = Model.Purchase;
     var share = Purchase.Price is { } price ? Shares.Of(price, Math.Max(Purchase.Quantity, 1), Purchase.SplitWithMum, Purchase.SplitWithBirthday) : (decimal?)null;
 }
-@* The purchase's fields, for the Christmas page's add form and the edit page. purchase-share.js keeps "Counts as" up to date. *@
+@* The purchase's fields, for the Christmas page's add form and the edit page. purchase-share.js keeps "Counts as" up to date
+   and shows "Delivered" only while "Online" is ticked. *@
 <div class="row g-3" data-purchase-share>
     <div class="col-sm-6 col-lg-3">
         <label asp-for="@Purchase.ChildId" class="form-label"></label>
@@ -68,6 +69,15 @@
             <input asp-for="@Purchase.SplitWithBirthday" class="form-check-input" data-share-split />
             <label asp-for="@Purchase.SplitWithBirthday" class="form-check-label"></label>
         </div>
+        <div class="form-check">
+            <input asp-for="@Purchase.Online" class="form-check-input" data-online />
+            <label asp-for="@Purchase.Online" class="form-check-label"></label>
+        </div>
+    </div>
+    <div class="col-6 col-sm-3 col-lg-2" data-delivered hidden="@(!Purchase.Online)">
+        <label asp-for="@Purchase.Delivered" class="form-label"></label>
+        <input asp-for="@Purchase.Delivered" type="date" class="form-control" />
+        <span asp-validation-for="@Purchase.Delivered" class="text-danger small"></span>
     </div>
     <div class="col-sm-6 col-lg-auto d-flex align-items-end">
         <div class="pb-2">Counts as <strong class="amount" data-share-result>@(share?.ToString("C", new System.Globalization.CultureInfo("en-GB")) ?? "–")</strong></div>
