@@ -189,28 +189,38 @@ Restores are done from the Mac as the administrator, not with the server's key (
 or read older versions). They need only what's in 1Password: the crypt password and salt, and an administrator sign-in.
 
 1. **rclone on the Mac** (`brew install rclone`; newer than the server's, which is fine) and a config of its own,
-   `~/.config/rclone/rclone.conf`, the same as the server's but `env_auth = true` instead of the access key lines, and
-   `remote = photos-s3:<bucket>` as before. Then, each time, the administrator's session for rclone:
+   `~/.config/rclone/rclone.conf` (mode 600): the server's two sections, but `env_auth = true` instead of the access
+   key lines. Type the crypt password and salt in **from 1Password**, each through `rclone obscure`, never copied from
+   the server's file: the restore is what proves 1Password holds the right ones. The Mac's shell is zsh, so:
+
+   ```bash
+   read -rs '?Paste, then Enter: ' P && echo && printf '%s\n' "$P" | rclone obscure - ; unset P
+   ```
+
+   Then, each time, the administrator's session for rclone:
 
    ```bash
    aws login && eval "$(aws configure export-credentials --format env)"
    ```
 
-2. **Find the folder's name in the bucket** (names are encrypted):
+2. **Check the names decrypt** (a listing only, free and with no restore): `rclone lsf -R "photos-offsite:private/<folder>"`
+   should show the real file names. If it doesn't, the password or salt is wrong; stop there.
+3. **Find the folder's name in the bucket** (names are encrypted):
 
    ```bash
    rclone backend encode photos-offsite: "private/<folder>"
    ```
 
-3. **Ask S3 to restore it** from Deep Archive (Bulk: up to 48 hours, $0.005/GB; `priority=Standard`: up to 12 hours,
+4. **Ask S3 to restore it** from Deep Archive (Bulk: up to 48 hours, $0.005/GB; `priority=Standard`: up to 12 hours,
    $0.021/GB), kept readable for 7 days:
 
    ```bash
    rclone backend restore "photos-s3:<bucket>/<encrypted path>" -o priority=Bulk -o lifetime=7
    ```
 
-   `rclone backend restore-status "photos-s3:<bucket>/<encrypted path>"` shows progress.
-4. **Copy it down** and compare with the original:
+   `rclone backend restore-status "photos-s3:<bucket>/<encrypted path>"` shows progress. The session will have
+   expired by the time it's done: `aws login` again for the next step.
+5. **Copy it down** and compare with the original:
 
    ```bash
    rclone copy "photos-offsite:private/<folder>" ~/Restore/<folder> -v
@@ -220,13 +230,31 @@ or read older versions). They need only what's in 1Password: the crypt password 
    rclone check ~/Restore/<folder> "/Volumes/<private photo share>/<folder>"
    ```
 
-5. **A deleted or overwritten photo** is an older version. `--s3-version-at "<date and time>"` shows the bucket as it
-   was then, through the encryption: list with it, then restore and copy with it as above. If rclone won't restore
-   an older version, `aws s3api list-object-versions` and `aws s3api restore-object --version-id …` on the encrypted
-   name do it directly.
+   (Or compare `md5` on the Mac with `md5sum` of the originals on the server.)
+6. **A deleted or overwritten photo** is an older version, under a delete marker or the newer copy. `rclone backend
+   restore` only restores current versions, so restore it with the AWS CLI, by the encrypted name and version id:
+
+   ```bash
+   rclone backend encode photos-offsite: "private/<folder>/<photo>"
+   ```
+
+   ```bash
+   aws s3api list-object-versions --region eu-west-2 --bucket <bucket> --prefix "<encrypted name>"
+   ```
+
+   ```bash
+   aws s3api restore-object --region eu-west-2 --bucket <bucket> --key "<encrypted name>" --version-id "<version id>" --restore-request '{"Days":7,"GlacierJobParameters":{"Tier":"Bulk"}}'
+   ```
+
+   Once restored, copy it down through the encryption as the bucket was before the deletion:
+
+   ```bash
+   rclone copy --s3-version-at "<a time it was there, e.g. 2026-12-01T12:00:00Z>" --include "<photo>" "photos-offsite:private/<folder>/" ~/Restore/deleted
+   ```
 
 **The restore test:** before CloudBerry goes, and then twice a year: one folder from each share, plus a photo deleted
-on purpose (after its deletion has synced), all compared as in step 4. Log each in the private notes.
+on purpose (a spare copy put in a folder the filters take, uploaded by one night, deleted, the deletion synced by the
+next), all compared as in step 5. Log each in the private notes.
 
 ## 10. When the drives go in
 
