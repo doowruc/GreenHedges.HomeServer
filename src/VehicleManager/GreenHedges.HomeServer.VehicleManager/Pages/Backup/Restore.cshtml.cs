@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using GreenHedges.HomeServer.Common.Web.Auth;
 using GreenHedges.HomeServer.VehicleManager.Services;
 
 namespace GreenHedges.HomeServer.VehicleManager.Pages.Backup;
@@ -55,6 +56,7 @@ public class RestoreModel(BackupService backups, ILogger<RestoreModel> logger) :
             return Page();
         }
 
+        logger.LogInformation("{UserId} restored a backup made {Created:O}: {Counts}", CurrentUser.IdOf(User), backup.CreatedDate, backup.Counts);
         TempData["Message"] = $"Restored the backup from {TimeZoneInfo.ConvertTimeFromUtc(backup.CreatedDate, UkTime):dd/MM/yyyy HH:mm}: {backup.Counts}.";
         return RedirectToPage("/Index");
     }

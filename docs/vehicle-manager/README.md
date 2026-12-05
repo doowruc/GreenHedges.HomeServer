@@ -30,6 +30,11 @@ run the stack on the Mac as in that page's "Updating" section and set the endpoi
 with a span per user, with the database, email and DVLA/DVSA calls under it. Logs carry Auth0 user ids rather than
 emails or registrations, and registrations are taken out of the DVSA request URLs in traces.
 
+Besides errors, it logs what's worth finding later: each sign-in (a refused one as a warning, with why), restores and
+imports with their counts, fuel brand and station merges, and edits refused because someone else changed the record
+first (by ids, never names). An unhandled error is logged by ASP.NET; the Error page shows a **Reference**, the
+request's trace id, to find it in Grafana (search the logs or **Traces** for it).
+
 ## Database (Azure SQL)
 
 Data is stored in an Azure SQL Database (SQL Server). To set one up:

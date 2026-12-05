@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using GreenHedges.HomeServer.VehicleManager.Tests.Infrastructure;
 
 namespace GreenHedges.HomeServer.VehicleManager.Tests.Pages;
@@ -63,6 +64,8 @@ public class BackupPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppF
         Assert.Equal((HttpStatusCode.Redirect, "/"), (restored.Status, restored.Location));
         Assert.Equal(["BACK 1"], await RegistrationsAsync());
         Assert.Contains("Restored the backup from", (await client.GetAsync("/")).Text);
+        Assert.Contains(app.Logs.Entries, e => e.Level == LogLevel.Information &&
+            e.Message.StartsWith($"{UserId} restored a backup made ") && e.Message.Contains(" 1 vehicle(s)"));
     }
 
     [DatabaseFact]

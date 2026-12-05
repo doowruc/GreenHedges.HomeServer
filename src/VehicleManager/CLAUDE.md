@@ -101,12 +101,13 @@ GreenHedges.HomeServer.VehicleManager/
 Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web/` (tests in `tests/Common/`):
 
 ```
-  Auth/        AllowedUsers, CurrentUser, SignIn (AddAllowedUserSignIn: Auth0 + the AllowedUser policy)
-  Data/        AuditedEntity, IUserOwned, AuditedDbContext (audit stamping; AppDbContext's base), ConcurrencyExtensions,
+  Auth/        AllowedUsers (+ WhyNotAllowed), CurrentUser, SignIn (AddAllowedUserSignIn: Auth0 + the AllowedUser policy; logs each sign-in)
+  Data/        AuditedEntity, IUserOwned, AuditedDbContext (audit stamping; AppDbContext's base), ConcurrencyExtensions (logs conflicts),
                DatabaseMigrator, DatabaseHealthCheck<TContext>, DatabaseProbe<TContext> (+ IDatabaseProbe, for the alert monitors)
   Backups/     SqlServerBackupSource + SqlServerBackupOptions: the nightly SQL Server backup for Common's BackupService
   Hosting/     WebAppHosting: RequiredSetting, AddForwardedHeaders (behind Caddy), AddLastingDataProtection;
-               WebAppTelemetry: OpenTelemetry over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set
+               WebAppTelemetry: OpenTelemetry over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set;
+               ErrorReference: the trace id each app's Error page shows
   wwwroot/     tooltips.js + tooltips.css: every title="…" a Bootstrap tooltip, marked (root CLAUDE.md, "Web apps' pages")
 ```
 
@@ -408,6 +409,13 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
   traces, and `System.Net.Http.HttpClient` logging is at Warning (it would log every request URL).
 - Background work gets its own spans from `Telemetry.Source`, like the nightly jobs: one per run, one per user inside it,
   with `AddException` and an error status on a user's failure.
+- What's logged besides errors (Information unless said): sign-ins (Common.Web's `SignIn.LogSignIn`; refused ones a
+  Warning with `AllowedUsers.WhyNotAllowed`), edit conflicts (`TrySaveEditAsync`, Warning, type and key), restores and
+  imports with their counts, and fuel brand/station merges, each with the Auth0 user id and record ids, never names
+  (stations are places). Log a new action that changes much data at once the same way. Unhandled exceptions are logged
+  by ASP.NET's exception handler; `Error.cshtml` shows `ErrorReference.For(HttpContext)` (the trace id) to find them.
+- Tests: `AppFactory.Logs` (`Infrastructure/LogCollector`) keeps the app's own log entries from Information up, for
+  page tests to check (a test class shares one, so match the test's user id).
 
 **Authentication (Auth0)**
 - `Auth0:Domain`, `Auth0:ClientId`, `Auth0:ClientSecret`, `AllowedEmails`, `Resend:ApiKey`, `Resend:From` and optional `ExistingDataOwner`, `Dvla:*`, `MotHistory:*` come from user secrets (env vars outside Development). Never put them in `appsettings*.json` or commit them. The app throws at startup if any required ones are missing.

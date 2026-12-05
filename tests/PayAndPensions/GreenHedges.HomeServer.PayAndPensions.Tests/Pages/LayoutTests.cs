@@ -114,4 +114,12 @@ public class LayoutTests(AppFactory app) : DatabaseTest, IClassFixture<AppFactor
 
         Assert.Equal([$"Alex → /People/{alex}/Pensions *", $"Sam → /People/{sam}/Pensions"], switcher);
     }
+
+    [DatabaseFact]
+    public async Task The_error_page_gives_a_reference_to_find_in_the_logs()
+    {
+        // Anonymous, as an error can come before sign-in. The reference is the request's trace id (else its request id).
+        var page = await app.ClientFor(null).GetAsync("/Error");
+        Assert.Matches(@"<p class=""text-muted small"">Reference: <span class=""font-monospace"" title=""Find this in the logs to see what went wrong"">[0-9A-Za-z:]{8,}</span></p>", page.Html);
+    }
 }

@@ -207,9 +207,10 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
         (`deploy/telemetry/`: Alloy into Loki, Tempo and Prometheus) receives OTLP on the server, and the systemd unit
         sets `OTEL_EXPORTER_OTLP_ENDPOINT`. The setup moved into Common.Web for both web apps, and the Aspire AppHost
         went. Grafana's alerting could later cover what `Monitoring/` doesn't.
-- [ ] **Log more of what matters.** Sign-ins and access-denied attempts (`AllowedUsers`), restores and imports
+- [x] **Log more of what matters** (2026-12-05). Sign-ins and access-denied attempts (`AllowedUsers`), restores and imports
       (counts of rows), merges of brands/stations, concurrency conflicts in `TrySaveEditAsync`, and unhandled
-      exceptions via the `/Error` page with its request id.
+      exceptions via the `/Error` page with its request id. *Sign-ins, conflicts and the Error page's reference (the
+      trace id; ASP.NET already logs the exception) are in Common.Web, so every web app has them.*
 - [x] **Alert on failures.** *Done with the move to the home server (Monitoring/): failed or missing nightly backup and reminder runs alert by email; there's no weekly "all OK", as the heartbeat covers silence.* Email (via Resend) or alert when the nightly backup job fails for any user, instead of
       only logging it. Optionally a weekly "all OK" summary so silence isn't mistaken for success.
 - [x] ~~**Health-check endpoint**~~ *Moved to Move to the home server (`/health`).* (`AddHealthChecks` with a database check), if the app is ever hosted somewhere other
