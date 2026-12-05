@@ -73,7 +73,7 @@ HA's sign-in.
   Home Assistant backup key"): **without it a backup can't be restored.**
 
 The nightly `home-assistant-backup.timer` then copies the newest of these off-site and for the Mac ("Backups" below).
-**Keep the automatic backups on, encrypted:** the copy fails if HA's newest backup is more than 26 hours old or isn't
+**Keep the automatic backups on, encrypted:** the copy fails if HA's newest backup is more than 20 hours old (one missed night) or isn't
 encrypted.
 
 ## 5. Integrations, in the browser
@@ -133,7 +133,7 @@ HA can make a backup first: **Settings → System → Backups → Backup now**.
 ## Backups
 
 Every night at 06:30, [`backup.sh`](backup.sh) (run by `home-assistant-backup.timer`) takes HA's newest automatic
-backup (§4: HA makes it at a time it picks, so far between about 05:00 and 05:40), checks it's recent (under 26 hours),
+backup (§4: HA makes it at a time it picks, so far between about 05:00 and 05:40), checks it's recent (under 20 hours, so one missed night fails),
 readable to the end, encrypted and includes HA itself, copies it into `/var/lib/home-assistant/backups`
 (`home-assistant-<time>.tar.gz`, 7 kept), uploads an `age`-encrypted copy to the off-site bucket under
 `home-assistant/`, and pings healthchecks.io, which emails if a night fails or is missed. The Mac pulls the local copies

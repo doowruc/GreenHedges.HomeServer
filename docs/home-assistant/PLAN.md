@@ -176,7 +176,7 @@ were lost, so during the trial there's no off-site copy, heartbeat or Mac pull.
 
 **Now HA stays** (step 8): the usual set, like FreshRSS, built on HA's own backups rather than making another. A
 nightly `home-assistant-backup.timer` (06:30, after HA's own backup, which HA times itself between about 05:00 and
-05:40) runs `deploy/home-assistant/backup.sh`: it takes HA's newest backup and fails unless it's under 26 hours old,
+05:40) runs `deploy/home-assistant/backup.sh`: it takes HA's newest backup and fails unless it's under 20 hours old,
 readable, encrypted and includes HA, so a night HA's own backup didn't run alerts too; copies it to
 `/var/lib/home-assistant/backups` (7 kept) for the Mac's pull (09:25, 30 kept); and uploads an `age`-encrypted copy
 (on top of HA's own encryption, so restoring off-site is the same as for every other service) with its own write-only

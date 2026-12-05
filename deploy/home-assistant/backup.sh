@@ -18,7 +18,7 @@ umask 027
 SOURCE_DIR="${HA_BACKUPS_SOURCE:-/var/lib/home-assistant/config/backups}"
 BACKUP_DIR="${HA_BACKUPS:-/var/lib/home-assistant/backups}"
 KEEP="${HA_BACKUPS_KEPT:-7}"
-MAX_AGE_HOURS="${HA_BACKUP_MAX_AGE_HOURS:-26}"
+MAX_AGE_HOURS="${HA_BACKUP_MAX_AGE_HOURS:-20}"   # at 06:30 a fresh one is 1-2 h old; one missed night makes it ~25
 NAME="home-assistant-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
 TMP="$BACKUP_DIR/.$NAME.tmp"
 ENCRYPTED="$BACKUP_DIR/.$NAME.age.tmp"
