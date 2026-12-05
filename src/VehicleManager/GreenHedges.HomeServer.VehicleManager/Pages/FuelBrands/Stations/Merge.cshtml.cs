@@ -1,9 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using GreenHedges.HomeServer.Common.Web.Auth;
 
 namespace GreenHedges.HomeServer.VehicleManager.Pages.FuelBrands.Stations;
 
-public class MergeModel(FuelBrandList brands, FuelStationList stations) : StationPageModel(brands, stations)
+public class MergeModel(FuelBrandList brands, FuelStationList stations, ILogger<MergeModel> logger) : StationPageModel(brands, stations)
 {
     public FuelPlaceRow Source { get; private set; } = new(0, "", null, null, 0, null);
 
@@ -25,6 +26,9 @@ public class MergeModel(FuelBrandList brands, FuelStationList stations) : Statio
         }
 
         var moved = await Stations.MergeAsync(id, IntoId!.Value);
+        // Ids, not names: logs may leave the app, and stations are places.
+        logger.LogInformation("{UserId} merged fuel station {FromId} into {IntoId}: {Moved} fill-up(s) moved",
+            CurrentUser.IdOf(User), id, IntoId, moved);
         TempData["Message"] = $"Merged {Source.Name} into {into.Text} ({moved} fill-up(s) moved).";
         return RedirectToList();
     }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 using GreenHedges.HomeServer.VehicleManager.Tests.Infrastructure;
 
 namespace GreenHedges.HomeServer.VehicleManager.Tests.Pages;
@@ -262,6 +263,9 @@ public class FuelBrandsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<
         var brands = await client.GetAsync("/FuelBrands");
         Assert.DoesNotContain("<td>Alpa</td>", brands.Html);
         Assert.Matches(@"<td>Town</td>\s*<td class=""text-end"">2</td>", (await client.GetAsync(brands.RowLink("Alpha", "Stations")!)).Html);
+        // Ids, not names (stations are places).
+        Assert.Contains(app.Logs.Entries, e => e.Level == LogLevel.Information &&
+            e.Message == $"{UserId} merged fuel brand {Regex.Match(merge, @"\d+").Value} into {form.OptionValue("Alpha")}: 1 fill-up stop(s) moved");
     }
 
     [DatabaseFact]
@@ -299,6 +303,8 @@ public class FuelBrandsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<
         var merged = await client.PostFormAsync(merge, form, new() { ["IntoId"] = form.OptionValue("Town (Alpha)") });
         Assert.Equal((HttpStatusCode.Redirect, betaStations), (merged.Status, merged.Location));
         Assert.Matches(@"<td>Town</td>\s*<td class=""text-end"">2</td>", (await client.GetAsync(brands.RowLink("Alpha", "Stations")!)).Html);
+        Assert.Contains(app.Logs.Entries, e => e.Level == LogLevel.Information &&
+            e.Message == $"{UserId} merged fuel station {Regex.Match(merge, @"\d+$").Value} into {form.OptionValue("Town (Alpha)")}: 1 fill-up(s) moved");
     }
 
     [DatabaseFact]

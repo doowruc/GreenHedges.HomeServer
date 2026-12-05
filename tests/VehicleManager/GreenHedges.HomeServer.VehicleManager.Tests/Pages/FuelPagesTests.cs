@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using GreenHedges.HomeServer.VehicleManager.Tests.Infrastructure;
 
 namespace GreenHedges.HomeServer.VehicleManager.Tests.Pages;
@@ -108,6 +109,9 @@ public class FuelPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFac
         var stale = await client.PostFormAsync(edit, tab2, new() { ["Entry.Litres"] = "42" });
         Assert.Equal(HttpStatusCode.OK, stale.Status);
         Assert.Contains("Someone changed this fill-up after you opened it", stale.Text);
+        var id = Regex.Match(edit, @"\d+$").Value;
+        Assert.Contains(app.Logs.Entries, e => e.Level == LogLevel.Warning &&
+            e.Message == $"Edit conflict: FuelEntry {id} was changed by someone else since it was loaded, so the edit wasn't saved");
     }
 
     [DatabaseFact]

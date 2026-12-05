@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using GreenHedges.HomeServer.Common.Web.Auth;
 using GreenHedges.HomeServer.VehicleManager.Data;
 using GreenHedges.HomeServer.VehicleManager.Services;
 using GreenHedges.HomeServer.VehicleManager.ViewModels;
@@ -71,6 +72,9 @@ public partial class IndexModel(AppDbContext db, FuelImportService importer, ILo
             if (vehicle is null || sheets[i].Entries.Count == 0) continue;
 
             var result = await importer.ImportAsync(vehicle.Id, sheets[i].Entries);
+            // The vehicle's id, not its name or the sheet's: logs may leave the app.
+            logger.LogInformation("{UserId} imported {Imported} fill-up(s) for vehicle {VehicleId}, {Skipped} already present",
+                CurrentUser.IdOf(User), result.Imported, vehicle.Id, result.SkippedDuplicates);
             summary.Add($"{sheets[i].Name} → {vehicle.DisplayName}: {result.Imported} added" +
                         (result.SkippedDuplicates > 0 ? $", {result.SkippedDuplicates} already present" : ""));
         }

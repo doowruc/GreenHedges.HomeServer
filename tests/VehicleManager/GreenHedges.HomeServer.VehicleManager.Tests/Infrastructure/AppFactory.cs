@@ -57,10 +57,18 @@ public sealed class AppFactory : WebApplicationFactory<Program>
             Path.Combine(Path.GetTempPath(), $"vehiclemanager-tests-alerts-{Guid.NewGuid():N}.json"));
     }
 
+    /// <summary>What the app logged (its own code from Information, the rest from Warning).</summary>
+    public LogCollector Logs { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
+        builder.ConfigureLogging(logging =>
+        {
+            logging.SetMinimumLevel(LogLevel.Warning);
+            logging.AddProvider(Logs);
+            logging.AddFilter<LogCollector>("GreenHedges", LogLevel.Information);
+        });
         builder.ConfigureTestServices(services =>
         {
             services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, TestSignIn>(TestSignIn.SchemeName, _ => { });

@@ -24,9 +24,13 @@ public class AllowedUsers(IEnumerable<string> emails)
     public static bool EmailVerified(ClaimsPrincipal user) =>
         string.Equals(user.FindFirst("email_verified")?.Value, "true", StringComparison.OrdinalIgnoreCase);
 
-    public bool IsAllowed(ClaimsPrincipal user) =>
-        user.Identity?.IsAuthenticated == true &&
-        EmailVerified(user) &&
-        Email(user) is { } email &&
-        _emails.Contains(email);
+    public bool IsAllowed(ClaimsPrincipal user) => WhyNotAllowed(user) is null;
+
+    /// <summary>Why <paramref name="user"/> isn't allowed in, for the logs (never the email itself); null if they are.</summary>
+    public string? WhyNotAllowed(ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated != true ? "not signed in"
+        : Email(user) is not { } email ? "no email address"
+        : !EmailVerified(user) ? "email not verified"
+        : !_emails.Contains(email) ? "email not on the allowed list"
+        : null;
 }
