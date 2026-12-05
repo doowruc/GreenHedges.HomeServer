@@ -10,7 +10,8 @@ internal static class PurchaseRules
 {
     /// <summary>
     /// Tidies the text (spaces trimmed and runs made one; an empty shop is none) and checks what the attributes can't:
-    /// the child is one of the user's, the price has whole pence, and the date isn't in the future.
+    /// the child is one of the user's, the price has whole pence, and the date isn't in the future. The delivery date
+    /// is dropped if it isn't online, and otherwise can't be in the future or before the date it was bought.
     /// </summary>
     public static async Task CheckAsync(AppDbContext db, PurchaseInput purchase, DateOnly today, ModelStateDictionary state)
     {
@@ -23,6 +24,12 @@ internal static class PurchaseRules
             state.AddModelError("Purchase.Price", "The price is in pounds and pence: at most two decimal places.");
         if (purchase.Date > today)
             state.AddModelError("Purchase.Date", "The date can't be in the future.");
+
+        if (!purchase.Online) purchase.Delivered = null;   // the field was hidden: whatever it held doesn't count
+        if (purchase.Delivered > today)
+            state.AddModelError("Purchase.Delivered", "The delivery date can't be in the future.");
+        else if (purchase.Delivered < purchase.Date)
+            state.AddModelError("Purchase.Delivered", "It can't have been delivered before it was bought.");
     }
 
     /// <summary>The Christmas for <paramref name="year"/>, added (unsaved, with no budget) if there isn't one yet.</summary>

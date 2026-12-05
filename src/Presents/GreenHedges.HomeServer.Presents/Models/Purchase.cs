@@ -36,4 +36,10 @@ public class Purchase : AuditedEntity
 
     /// <summary>Shared with the child's birthday: it counts half (a quarter with <see cref="SplitWithMum"/>).</summary>
     public bool SplitWithBirthday { get; set; }
+
+    /// <summary>Bought online, so it has a delivery to wait for.</summary>
+    public bool Online { get; set; }
+
+    /// <summary>When an online present arrived, once it has; never set for one that isn't <see cref="Online"/>.</summary>
+    public DateOnly? Delivered { get; set; }
 }

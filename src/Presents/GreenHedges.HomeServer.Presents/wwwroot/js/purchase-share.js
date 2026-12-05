@@ -1,5 +1,6 @@
 // Keeps a purchase form's "Counts as" up to date as it's filled in: price × quantity, halved for each split ticked,
-// rounded to the penny as the server does (Services/Shares.cs). Works on every [data-purchase-share] block.
+// rounded to the penny as the server does (Services/Shares.cs), and shows "Delivered" only while "Online" is ticked.
+// Works on every [data-purchase-share] block.
 (() => {
     const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
 
@@ -21,5 +22,14 @@
 
         for (const input of [price, quantity, ...splits]) input.addEventListener('input', update);
         update();
+
+        // "Delivered" only matters for a present bought online (the server ignores it otherwise).
+        const online = block.querySelector('[data-online]');
+        const delivered = block.querySelector('[data-delivered]');
+        if (online && delivered) {
+            const toggle = () => { delivered.hidden = !online.checked; };
+            online.addEventListener('change', toggle);
+            toggle();
+        }
     }
 })();

@@ -18,7 +18,8 @@ public class IndexModel(AppDbContext db, ChristmasSummaries summaries, TimeProvi
 {
     public const int FirstYear = 2000, LastYear = 2999;
 
-    public record PurchaseRow(int Id, DateOnly? Date, string Child, string Item, string? Shop, int Quantity, decimal Price, decimal Share, string? Splits);
+    public record PurchaseRow(int Id, DateOnly? Date, string Child, string Item, string? Shop, int Quantity, decimal Price, decimal Share, string? Splits,
+        bool Online, DateOnly? Delivered);
 
     [BindProperty]
     public PurchaseInput Purchase { get; set; } = new();
@@ -83,6 +84,22 @@ public class IndexModel(AppDbContext db, ChristmasSummaries summaries, TimeProvi
         return RedirectToPage("/Index", new { year = Year, child = purchase.ChildId, shop = purchase.Shop, date = purchase.Date?.ToString("yyyy-MM-dd") });
     }
 
+    /// <summary>The table's "Arrived" button: an online present was delivered today. One already delivered keeps its date.</summary>
+    public async Task<IActionResult> OnPostDeliveredAsync(int? year, int id)
+    {
+        if (!SetYear(year)) return NotFound();
+        var purchase = await db.Purchases.FirstOrDefaultAsync(p => p.Id == id && p.Online);
+        if (purchase is null) return NotFound();
+
+        if (purchase.Delivered is null)
+        {
+            purchase.Delivered = Today;
+            await db.SaveChangesAsync();
+            TempData["Message"] = $"{purchase.Item} arrived today.";
+        }
+        return RedirectToPage("/Index", new { year = Year });
+    }
+
     private bool SetYear(int? year)
     {
         ThisYear = time.GetLocalNow().Year;
@@ -100,13 +117,14 @@ public class IndexModel(AppDbContext db, ChristmasSummaries summaries, TimeProvi
             .Append(ThisYear).Append(Year).Distinct().OrderDescending().ToList();
 
         var purchases = await db.Purchases.Where(p => p.Christmas!.Year == year)
-            .Select(p => new { p.Id, p.Date, Child = p.Child!.Name, p.Item, p.Shop, p.Quantity, p.Price, p.SplitWithMum, p.SplitWithBirthday })
+            .Select(p => new { p.Id, p.Date, Child = p.Child!.Name, p.Item, p.Shop, p.Quantity, p.Price, p.SplitWithMum, p.SplitWithBirthday, p.Online, p.Delivered })
             .ToListAsync();
         // Latest first; undated ones after the dated, newest added first.
         Purchases = purchases
             .OrderBy(p => p.Date is null).ThenByDescending(p => p.Date).ThenByDescending(p => p.Id)
             .Select(p => new PurchaseRow(p.Id, p.Date, p.Child, p.Item, p.Shop, p.Quantity, p.Price,
-                Shares.Of(p.Price, p.Quantity, p.SplitWithMum, p.SplitWithBirthday), Shares.Describe(p.SplitWithMum, p.SplitWithBirthday)))
+                Shares.Of(p.Price, p.Quantity, p.SplitWithMum, p.SplitWithBirthday), Shares.Describe(p.SplitWithMum, p.SplitWithBirthday),
+                p.Online, p.Delivered))
             .ToList();
 
         Shops = (await db.Purchases.Where(p => p.Shop != null).Select(p => p.Shop!).Distinct().ToListAsync())

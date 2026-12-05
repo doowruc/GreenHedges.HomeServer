@@ -89,6 +89,10 @@ GreenHedges.HomeServer.Presents/
   birthday). Its year is its Christmas, never its date, which is optional and can't be in the future. The price has
   whole pence; text is tidied (spaces trimmed, an empty shop is none) and the child must be the user's
   (`PurchaseRules`). After adding one, the form comes back on the same child, shop and date.
+- **Online and delivered:** a purchase can be bought online, and then has an optional delivery date (shown on the
+  form only while Online is ticked; one that isn't online never keeps one). It can't be in the future or before the
+  date bought. The table's Arrived button (`Index`'s `Delivered` handler) sets it to today on an online present that
+  hasn't one.
 - **A share** (what a purchase counts as) is price × quantity ÷ 1, 2 or 4, rounded to the penny with half a penny up
   (`Shares.Of`); a child's spend is the sum of their rounded shares.
 - **Cash** (`Summary.For`): the target is the most any child spent, or the budget if there is one and it's more;

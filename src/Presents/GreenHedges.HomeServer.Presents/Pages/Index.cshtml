@@ -105,6 +105,7 @@ else
                         <th>Shop</th>
                         <th class="text-end">Price</th>
                         <th class="text-end" title="Price × quantity, halved for each split">Counts as</th>
+                        <th title="When a present bought online arrived">Delivered</th>
                         <th><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
@@ -123,6 +124,18 @@ else
                                 <i class="bi bi-scissors text-body-secondary me-1" title="@p.Splits"></i>
                             }
                             @p.Share.ToString("C", gb)
+                        </td>
+                        <td class="text-nowrap" data-delivered>
+                            @if (p.Delivered is { } delivered)
+                            {
+                                @delivered.ToString("d MMM", gb)
+                            }
+                            else if (p.Online)
+                            {
+                                <form method="post" asp-page-handler="Delivered" asp-route-year="@Model.Year" asp-route-id="@p.Id" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Mark @p.Item as delivered today"><i class="bi bi-box-seam me-1"></i>Arrived</button>
+                                </form>
+                            }
                         </td>
                         <td class="text-end text-nowrap">
                             <a asp-page="/Purchases/Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-secondary" title="Edit @p.Item"><i class="bi bi-pencil"></i></a>
