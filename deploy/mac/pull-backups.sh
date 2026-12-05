@@ -48,8 +48,11 @@ mkdir -p "$DEST"
 # Six tries, 30 seconds apart (about 3 to 5 minutes in all), for the same reason: just after a wake, DNS and the
 # network may not be back yet. --ignore-existing makes a retry fetch only what's still missing.
 tries=0
+# -F /dev/null: ignore ~/.ssh/config, so only this key is offered. Otherwise a key named there for the host (an
+# everyday key, also in the agent) is offered first, the server accepts it as a normal login, and rsync quietly
+# copies nothing from the home folder instead of the backups.
 until "$RSYNC" -a --ignore-existing --include="$NAME-*.gz" --exclude='*' \
-  -e "ssh -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20" \
+  -e "ssh -F /dev/null -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20" \
   "$REMOTE_USER@$HOST:./" "$DEST/"; do
   tries=$((tries + 1))
   [ "$tries" -lt 6 ] || { echo "$(date '+%Y-%m-%d %H:%M:%S') rsync failed $tries times, giving up" >&2; false; }
