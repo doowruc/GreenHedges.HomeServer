@@ -36,9 +36,9 @@ Today each brand has its own app (Hue, Tapo, Eufy, and since 2026-11-28 Tado) an
   recorder filled its 10 days of history, and should level off now. **Memory:** the container sits at its 1 GB cap,
   the kernel reclaiming cache, with no out-of-memory kills; HA's own memory is about 580 MB and has grown over the
   week, so it's worth watching (raise the cap to 1.5 GB if it keeps climbing). Upkeep: monthly releases, the first
-  (2026.12.0) next.
+  (2026.12.0) pinned 2026-12-05.
 
-**Next** (step 7): the 2026.12.0 upgrade, then the full backups (an off-site copy by a `home-assistant-backup.timer`, its IAM user, a
+**Next** (step 7): the full backups (an off-site copy by a `home-assistant-backup.timer`, its IAM user, a
 healthchecks.io check and the Mac's pull, as for FreshRSS), then the next stage as wanted (the Tado X, Eufy, the ZBT-1).
 
 ## Scope
@@ -132,10 +132,11 @@ Host networking comes back only with Matter or Bluetooth.
 
 - **Image:** `ghcr.io/home-assistant/home-assistant`, pinned to a release (`image:` in the compose file). Upgrading is
   an edit there and a redeploy, after reading the release notes (breaking changes are listed for each release).
-  **2026.11.3**, still the newest release at 2026-11-28. The first upgrade of the trial is 2026.12.0, due in the first
-  week of December: after the disk-write check (about 2026-12-01), so a restart doesn't skew its figures, and after
-  checking the release's breaking changes for the Hue and TP-Link integrations. It's also the first measure of the
-  monthly upkeep.
+  **2026.12.0**, pinned 2026-12-05 (from 2026.11.3): the first upgrade, left until after the disk-write check so a
+  restart didn't skew its figures. None of its backward-incompatible changes touch what's in use (Hue, TP-Link, group helpers,
+  the HTTP integration); its recorder change is only for a database URL with escaped characters, not the default
+  database. Each monthly upgrade is the same check: the release notes' "Backward-incompatible changes" against those
+  integrations, then a redeploy.
 - **No `privileged`**, no devices, `no-new-privileges`. The official image runs HA as root inside the container; with
   no host networking, devices or `privileged` that is contained like the other Docker services. (The linuxserver image
   can run as a non-root user, but the official image is what HA supports.)
@@ -239,7 +240,7 @@ Done so far is marked **(done)**, with what was found.
    - **To do:** more automations as they come up.
 6. **(done) Notes:** `SERVER.md` (port 8123, folders, the service row, history) and the device addresses in the
    private notes, with the devices' names in HA, the areas and the dashboard.
-7. **(done 2026-12-05) Decide: keep** (see "Verdict"). Next: the 2026.12.0 upgrade, backups as above, then the next
+7. **(done 2026-12-05) Decide: keep** (see "Verdict"). 2026.12.0 pinned 2026-12-05. Next: backups as above, then the next
    stage as wanted: Tapo buttons, the Tado X, Eufy, Alexa or the ZBT-1.
 
 ## Removing it
