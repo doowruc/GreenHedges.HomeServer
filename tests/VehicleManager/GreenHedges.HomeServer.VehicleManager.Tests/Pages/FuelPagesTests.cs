@@ -285,4 +285,86 @@ public class FuelPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFac
             Assert.Equal(@"<span title=""Since the last full tank: 60.00 litres and £84.00 with 1 partial fill-up"">45.5</span> <small class=""text-optimistic"" title=""Dash minus real"">(+0.5)</small>", RealMpg("2026-01-09"));
         }
     }
+
+    /// <summary>The value the form's Save anyway button sends, if it has one.</summary>
+    private static string? SaveAnyway(PageResponse page) =>
+        Regex.Match(page.Html, @"<button type=""submit"" name=""ConfirmedReading"" value=""([^""]*)""") is { Success: true } m
+            ? WebUtility.HtmlDecode(m.Groups[1].Value) : null;
+
+    private async Task<(PageClient Client, int VehicleId)> SeedReadingsAsync()
+    {
+        var (client, vehicleId) = await SeedAsync();   // 1 January, no reading
+        await using var db = Db();
+        foreach (var (day, odometer) in new[] { (2, 10_000), (20, 10_800) })
+            (await TestData.AddFillUpAsync(db, vehicleId, new DateOnly(2026, 1, day), ("Beta", "Village"))).Odometer = odometer;
+        await db.SaveChangesAsync();
+        return (client, vehicleId);
+    }
+
+    [DatabaseFact]
+    public async Task An_odd_odometer_reading_is_saved_only_once_confirmed()
+    {
+        var (client, vehicleId) = await SeedReadingsAsync();
+        var fields = FillUp(vehicleId, ("Beta", "Village"));   // 5 January
+        (fields["Entry.Odometer"], fields["Entry.TripMiles"]) = ("9999", "300");
+
+        var warned = await client.PostFormAsync("/FuelLog/Create", await client.GetAsync("/FuelLog/Create"), fields);
+        Assert.Equal(HttpStatusCode.OK, warned.Status);
+        Assert.Contains("The odometer is lower than the previous fill-up's: 10,000 miles on 02/01/2026.", warned.Text);
+        Assert.Equal($"{vehicleId}|2026-01-05|9999|300|False", SaveAnyway(warned));
+        await using (var db = Db()) Assert.Equal(3, await db.FuelEntries.CountAsync());   // not saved
+
+        // Changed since the warning: checked again, so a different slip isn't let through.
+        var changed = await client.PostFormAsync("/FuelLog/Create", warned,
+            new() { ["Entry.Odometer"] = "10900", ["ConfirmedReading"] = SaveAnyway(warned)! });
+        Assert.Equal(HttpStatusCode.OK, changed.Status);
+        Assert.Contains("The odometer is higher than the next fill-up's: 10,800 miles on 20/01/2026.", changed.Text);
+
+        var saved = await client.PostFormAsync("/FuelLog/Create", changed, new() { ["ConfirmedReading"] = SaveAnyway(changed)! });
+        Assert.Equal(HttpStatusCode.Redirect, saved.Status);
+        await using (var db = Db()) Assert.Contains(10_900, await db.FuelEntries.Select(f => f.Odometer).ToListAsync());
+    }
+
+    [DatabaseFact]
+    public async Task A_reading_in_step_saves_straight_away_and_the_form_checks_as_you_type()
+    {
+        var (client, vehicleId) = await SeedReadingsAsync();
+        var form = await client.GetAsync($"/FuelLog/Create?vehicleId={vehicleId}");   // today: after both readings
+        Assert.Matches(@"id=""odo-warnings"" class=""alert alert-warning py-2 mb-0 d-none"" role=""alert""\s+data-prev-odo=""10800"" data-prev-date=""20/01/2026""\s+data-next-odo="""" data-next-date=""""\s+data-full-odo=""10800"" data-full-date=""20/01/2026""\s+data-tolerance=""10""", form.Html);
+        Assert.Null(SaveAnyway(form));
+
+        var fields = FillUp(vehicleId, ("Beta", "Village"));
+        (fields["Entry.Odometer"], fields["Entry.TripMiles"]) = ("10300", "296.4");   // 300 miles on from 2 January
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostFormAsync("/FuelLog/Create", form, fields)).Status);
+    }
+
+    [DatabaseFact]
+    public async Task Trip_miles_are_checked_from_the_last_full_fill_up_and_an_edit_against_its_neighbours()
+    {
+        var (client, vehicleId) = await SeedReadingsAsync();
+        int partialId;
+        await using (var db = Db())
+        {
+            var partial = await TestData.AddFillUpAsync(db, vehicleId, new DateOnly(2026, 1, 25), ("Beta", "Village"));
+            (partial.Odometer, partial.PartialFill) = (11_000, true);
+            await db.SaveChangesAsync();
+            partialId = partial.Id;
+        }
+
+        // A full fill-up after the partial one: the trip runs from 10,800 (20 January), not 11,000.
+        var fields = FillUp(vehicleId, ("Beta", "Village"));
+        (fields["Entry.Date"], fields["Entry.Odometer"], fields["Entry.TripMiles"]) = ("2026-01-30", "11200", "200");
+        var warned = await client.PostFormAsync("/FuelLog/Create", await client.GetAsync("/FuelLog/Create"), fields);
+        Assert.Contains("Trip miles (200.0) are 200.0 miles fewer than the odometer change since the last full fill-up (400 miles from 10,800 on 20/01/2026).", warned.Text);
+        fields["Entry.TripMiles"] = "401";
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostFormAsync("/FuelLog/Create", warned, fields)).Status);
+
+        // Editing the partial one: between 10,800 and 11,200 now.
+        var edit = await client.GetAsync($"/FuelLog/Edit/{partialId}");
+        Assert.Contains(@"data-prev-odo=""10800""", edit.Html);
+        Assert.Contains(@"data-next-odo=""11200""", edit.Html);
+        var editWarned = await client.PostFormAsync($"/FuelLog/Edit/{partialId}", edit, new() { ["Entry.Odometer"] = "11300" });
+        Assert.Contains("The odometer is higher than the next fill-up's: 11,200 miles on 30/01/2026.", editWarned.Text);
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostFormAsync($"/FuelLog/Edit/{partialId}", edit, new() { ["Entry.Odometer"] = "11100" })).Status);
+    }
 }

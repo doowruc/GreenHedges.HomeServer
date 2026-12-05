@@ -162,8 +162,9 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
 - [x] **Back buttons instead of breadcrumbs:** the station list and station page have a Back button in the header (the
       station page's returns to wherever it was opened from); form pages rely on Cancel. Every form's Cancel and Back
       is an outlined button rather than a link.
-- [ ] **Odometer sanity checks on the fill-up form:** warn (not error) when the odometer is lower than the previous
-      fill-up's, or when trip miles and the odometer difference disagree a lot.
+- [x] **Odometer sanity checks on the fill-up form** (2026-12-05): warn (not error) when the odometer is lower than the
+      previous fill-up's or higher than the next one's, or when trip miles and the odometer change since the last full
+      fill-up are more than 10 miles apart; as you type, and once more on save (Save anyway).
 - [ ] **Prefill the fill-up form** with the last vehicle, station and pump price used, and today's date.
 - [ ] **Station comparison:** a table of the cheapest stations over the last 3 months for each fuel type, building on
       the station pages' price data.

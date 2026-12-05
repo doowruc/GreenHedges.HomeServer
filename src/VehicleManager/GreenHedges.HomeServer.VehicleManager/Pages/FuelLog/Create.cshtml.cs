@@ -27,7 +27,7 @@ public class CreateModel(AppDbContext db, FuelStops stops) : FuelFormPageModel(d
     public async Task<IActionResult> OnPostAsync(bool addAnother = false)
     {
         await ValidateAsync();
-        if (!ModelState.IsValid)
+        if (!ModelState.IsValid || await NeedsOdometerConfirmationAsync())
         {
             await LoadLookupsAsync();
             return Page();
