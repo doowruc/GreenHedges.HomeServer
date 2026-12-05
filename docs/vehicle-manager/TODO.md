@@ -167,8 +167,8 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
       fill-up are more than 10 miles apart; as you type, and once more on save (Save anyway).
 - **No prefilled fill-up form** (decided 2026-12-05): the brand, station and price start blank, picked fresh each
   time (the vehicle and today's date already default).
-- [ ] **Station comparison:** a table of the cheapest stations over the last 3 months for each fuel type, building on
-      the station pages' price data.
+- **No station comparison** (decided 2026-12-05): the cheapest stations come from PetrolPrices.com, with today's
+  prices; the station pages keep their own price history.
 - [x] **Fuel spending on the dashboard:** spend each month (last 12 months) or year (all time), stacked by vehicle, and
       a year-on-year chart of each year's running total, with a table of yearly totals and the change on the year before
       (this year against last year to the same day). Now the cost of ownership (above).
