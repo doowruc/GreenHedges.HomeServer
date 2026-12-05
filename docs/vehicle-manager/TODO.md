@@ -165,7 +165,8 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
 - [x] **Odometer sanity checks on the fill-up form** (2026-12-05): warn (not error) when the odometer is lower than the
       previous fill-up's or higher than the next one's, or when trip miles and the odometer change since the last full
       fill-up are more than 10 miles apart; as you type, and once more on save (Save anyway).
-- [ ] **Prefill the fill-up form** with the last vehicle, station and pump price used, and today's date.
+- **No prefilled fill-up form** (decided 2026-12-05): the brand, station and price start blank, picked fresh each
+  time (the vehicle and today's date already default).
 - [ ] **Station comparison:** a table of the cheapest stations over the last 3 months for each fuel type, building on
       the station pages' price data.
 - [x] **Fuel spending on the dashboard:** spend each month (last 12 months) or year (all time), stacked by vehicle, and
