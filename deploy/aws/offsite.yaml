@@ -71,6 +71,11 @@ Parameters:
     Default: plex
     Description: Key prefix for Plex's backups (OFFSITE_PREFIX in /etc/media-server/backup.env).
     AllowedPattern: "^[a-z0-9][a-z0-9-]*$"
+  HomeAssistantPrefix:
+    Type: String
+    Default: home-assistant
+    Description: Key prefix for Home Assistant's backups (OFFSITE_PREFIX in /etc/home-assistant/backup.env).
+    AllowedPattern: "^[a-z0-9][a-z0-9-]*$"
 
 Resources:
   OffsiteBucket:
@@ -307,6 +312,25 @@ Resources:
                 Action: s3:PutObject
                 Resource: !Sub "${OffsiteBucket.Arn}/${PlexPrefix}/*"
 
+  HomeAssistantUploader:
+    Type: AWS::IAM::User
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Home Assistant's off-site key (its backup script, deploy/home-assistant/backup.sh); same shape as LibreUploader
+        must:
+          - s3:PutObject on its own prefix only
+    Properties:
+      UserName: !Sub "${AWS::StackName}-home-assistant"
+      Policies:
+        - PolicyName: UploadOffsiteBackupsOnly
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: UploadOffsiteBackupsOnly
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${OffsiteBucket.Arn}/${HomeAssistantPrefix}/*"
+
 Outputs:
   BucketName:
     Description: Offsite:Bucket for every service.
@@ -338,3 +362,6 @@ Outputs:
   PlexUser:
     Description: IAM user to create Plex's access key for.
     Value: !Ref PlexUploader
+  HomeAssistantUser:
+    Description: IAM user to create Home Assistant's access key for.
+    Value: !Ref HomeAssistantUploader

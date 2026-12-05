@@ -1,0 +1,13 @@
+# Starts home-assistant-backup.service nightly at 06:30, after HA's own automatic backup (daily at a time HA picks,
+# so far between about 05:00 and 05:40) and clear of the other services' backups (01:00 to 04:47). Persistent: a night
+# missed while the server was off runs at the next boot. Installed and enabled by
+# deploy/home-assistant/deploy-home-assistant.sh.
+[Unit]
+Description=Nightly Home Assistant backup
+
+[Timer]
+OnCalendar=*-*-* 06:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

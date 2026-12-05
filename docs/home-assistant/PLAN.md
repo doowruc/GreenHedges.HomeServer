@@ -38,8 +38,8 @@ Today each brand has its own app (Hue, Tapo, Eufy, and since 2026-11-28 Tado) an
   week, so it's worth watching (raise the cap to 1.5 GB if it keeps climbing). Upkeep: monthly releases, the first
   (2026.12.0) pinned 2026-12-05.
 
-**Next** (step 7): the full backups (an off-site copy by a `home-assistant-backup.timer`, its IAM user, a
-healthchecks.io check and the Mac's pull, as for FreshRSS), then the next stage as wanted (the Tado X, Eufy, the ZBT-1).
+**Next:** the full backups (step 8: an off-site copy by a `home-assistant-backup.timer`, its IAM user, healthchecks.io
+checks and the Mac's pull, as for FreshRSS; see "Backups"), then the next stage as wanted (the Tado X, Eufy, the ZBT-1).
 
 ## Scope
 
@@ -85,7 +85,6 @@ healthchecks.io check and the Mac's pull, as for FreshRSS), then the next stage 
   leaving heating in the Tado app is a fair answer.
 - **Alexa through HA** (Nabu Casa, or my own skill and Lambda): Alexa keeps its own Hue and Tapo skills.
 - **Matter** (except as a route for the Tado X, above), Bluetooth and anything that needs HA's network discovery.
-- **Off-site backups, heartbeat and the Mac's pull**: HA's own local backups only (see "Backups").
 
 ## Known limits to check in the trial
 
@@ -175,8 +174,14 @@ it a backup can't be restored. Everything set up in HA (the integrations, areas,
 automation) lives in `.storage/`, so it's in these backups. It took about a day to set up and could be redone if the server's disk
 were lost, so during the trial there's no off-site copy, heartbeat or Mac pull.
 
-**If HA stays:** the usual set, like FreshRSS: a `home-assistant-backup.timer` that copies the newest HA backup
-(already encrypted) off-site, an IAM user in the off-site stack, a healthchecks.io check and the Mac's pull.
+**Now HA stays** (step 8): the usual set, like FreshRSS, built on HA's own backups rather than making another. A
+nightly `home-assistant-backup.timer` (06:30, after HA's own backup, which HA times itself between about 05:00 and
+05:40) runs `deploy/home-assistant/backup.sh`: it takes HA's newest backup and fails unless it's under 20 hours old,
+readable, encrypted and includes HA, so a night HA's own backup didn't run alerts too; copies it to
+`/var/lib/home-assistant/backups` (7 kept) for the Mac's pull (09:25, 30 kept); and uploads an `age`-encrypted copy
+(on top of HA's own encryption, so restoring off-site is the same as for every other service) with its own write-only
+IAM user in the off-site stack. Two healthchecks.io checks, the backup's and the pull's. Setup and restoring:
+`deploy/home-assistant/HOST-SETUP.md`, "Backups" and "Restoring".
 
 ## Steps
 
@@ -242,11 +247,14 @@ Done so far is marked **(done)**, with what was found.
    private notes, with the devices' names in HA, the areas and the dashboard.
 7. **(done 2026-12-05) Decide: keep** (see "Verdict"). 2026.12.0 pinned 2026-12-05. Next: backups as above, then the next
    stage as wanted: Tapo buttons, the Tado X, Eufy, Alexa or the ZBT-1.
+8. **Backups** (now HA stays): `backup.sh`, `home-assistant-backup.service` and `.timer`, `backup.env.example`, the
+   deploy script installing them, the `<stack>-home-assistant` user in the off-site stack, and `home-assistant` in the
+   Mac's backup pull; then the server and Mac setup in `HOST-SETUP.md`, "Backups", and the private notes.
 
 ## Removing it
 
 On the server: `sudo docker compose -f /opt/home-assistant/compose.yaml down --rmi all`, then delete
-`/opt/home-assistant` and `/var/lib/home-assistant`; take the `ha` block out of the Caddyfile and redeploy Caddy; take
+`/opt/home-assistant`, `/var/lib/home-assistant`, `/etc/home-assistant` and the backup timer; take the `ha` block out of the Caddyfile and redeploy Caddy; take
 it out of `SERVER.md`. Nothing in the house needs undoing: the hubs, devices and Alexa were never changed.
 
 ## Decided
@@ -256,6 +264,8 @@ it out of `SERVER.md`. Nothing in the house needs undoing: the hubs, devices and
 - Alexa unchanged.
 - **Name:** `ha.<home domain>` (2026-11-24).
 - **Trial backups:** HA's own only; the full set only if HA stays (2026-11-24).
+- **Backups once kept** (2026-12-05): copy HA's own encrypted backup rather than make another; `age` on the off-site
+  copy as well, like every other service; a check each for the backup and the Mac's pull.
 - **Claude through HA's MCP Server** (2026-11-24): HA's **Model Context Protocol Server** integration is on, and
   Claude Code connects to `https://ha.<home domain>/api/mcp` (signing in through HA's OAuth). It needs HA's own URL
   set (**Settings → System → Network**, the local network URL `https://ha.<home domain>`), or HA's OAuth metadata has

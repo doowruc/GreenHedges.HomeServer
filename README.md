@@ -40,7 +40,7 @@ The **collectors** keep my own copy of data that otherwise only lives in someone
 | `deploy/grafana/` | Grafana: dashboards (so far the Weather collector's), its data sources (including the web apps' telemetry) and dashboards as files, deploy and database scripts |
 | `deploy/sure/`, `docs/sure/` | [Sure](https://github.com/we-promise/sure), a self-hosted personal finance app (third-party, in Docker): compose file, deploy script, nightly backup and host setup |
 | `deploy/freshrss/`, `docs/freshrss/` | [FreshRSS](https://github.com/FreshRSS/FreshRSS), a self-hosted feed reader (third-party, in Docker) that ReadKit syncs with: compose file, deploy script, nightly backup and host setup |
-| `deploy/home-assistant/`, `docs/home-assistant/` | [Home Assistant](https://www.home-assistant.io/), home automation (third-party, in Docker), on trial: compose file, deploy script, host setup and the [trial plan](docs/home-assistant/PLAN.md) |
+| `deploy/home-assistant/`, `docs/home-assistant/` | [Home Assistant](https://www.home-assistant.io/), home automation (third-party, in Docker): compose file, deploy script, nightly backup, host setup and the [plan](docs/home-assistant/PLAN.md) |
 | `deploy/media-server/`, `docs/media-server/` | The media server: [Plex](https://www.plex.tv/) (third-party, in Docker, chosen over Jellyfin after a trial) for the Roku TVs, the old file server's shares mounted read-only, and a nightly job that copies the photos as JPEGs sized for TVs: compose file, deploy script, photo job, host setup and the [plan and trial](docs/media-server/PLAN.md) |
 | `docs/photos-offsite/` | The [plan](docs/photos-offsite/PLAN.md) for the photos' off-site backup: an encrypted rclone copy to its own Glacier Deep Archive bucket, replacing the old file server's CloudBerry plan |
 | `deploy/telemetry/` | Where the web apps' OpenTelemetry goes, for Grafana: Alloy (OTLP) into Loki, Tempo and Prometheus, in Docker; deploy script and host setup |
@@ -49,7 +49,7 @@ The **collectors** keep my own copy of data that otherwise only lives in someone
 | `docs/libre/` | Its README (setup and use) and design notes |
 | `deploy/weather/` | The Weather collector's systemd unit, deploy script and host setup |
 | `docs/weather/` | Its README (day to day) and design notes |
-| `deploy/mac/` | The Mac's daily backup pull, for any service (`install-backup-pull.sh <libre\|weather\|vehicle-manager\|pay-and-pensions\|utilities\|presents\|sure\|freshrss>`) |
+| `deploy/mac/` | The Mac's daily backup pull, for any service (`install-backup-pull.sh <libre\|weather\|vehicle-manager\|pay-and-pensions\|utilities\|presents\|sure\|freshrss\|plex\|home-assistant>`) |
 | `deploy/dxp2800gt/` | The UGREEN DXP2800 GT's fans and LEDs under Ubuntu: UGREEN's driver (built and signed by DKMS, with our patch), `ug-hw` running the fans on UGREEN's curves, deploy script and [host setup](deploy/dxp2800gt/HOST-SETUP.md) |
 | `deploy/aws/` | CloudFormation for the shared off-site backup bucket and its write-only users |
 | `deploy/photos-offsite/` | The photos' off-site copy: a nightly rclone sync (encrypted with rclone crypt) of the photo folders into their own Glacier Deep Archive bucket; script, systemd timer, deploy script and [host setup](deploy/photos-offsite/HOST-SETUP.md) |

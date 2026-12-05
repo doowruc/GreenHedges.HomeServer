@@ -1,8 +1,9 @@
 # Home Assistant: host setup
 
-[Home Assistant](https://www.home-assistant.io/) (HA Container, the official image) in Docker, on trial: one container
+[Home Assistant](https://www.home-assistant.io/) (HA Container, the official image) in Docker: one container
 on `127.0.0.1:8123`, at `https://ha.<home domain>` through Caddy, with the Hue bridge and the Tapo hub and devices added
-by address. Why it's set up this way, and what the trial should show: [docs/home-assistant/PLAN.md](../../docs/home-assistant/PLAN.md).
+by address, and a nightly backup that copies HA's own off-site and to the Mac. Why it's set up this way:
+[docs/home-assistant/PLAN.md](../../docs/home-assistant/PLAN.md).
 The details: the comments in [`compose.yaml`](compose.yaml).
 
 **First:** Docker (Libre collector's [HOST-SETUP §9](../libre/HOST-SETUP.md)) and Caddy
@@ -16,8 +17,11 @@ notes), since HA adds the Tapo devices by address (local discovery doesn't get p
 sudo install -d -m 0755 /opt/home-assistant && sudo install -d -m 0711 /var/lib/home-assistant && sudo install -d -m 0700 /var/lib/home-assistant/config
 ```
 
-HA runs as root in the container, so its config folder is root's. There's no `/etc/home-assistant`: HA keeps its users,
-sign-ins and tokens in its own `.storage/` folder, not in its environment.
+HA runs as root in the container, so its config folder is root's. HA keeps its users, sign-ins and tokens in its own
+`.storage/` folder, not in its environment; `/etc/home-assistant` holds only the backup's settings.
+
+**Then set up the backup** ("Backups" below, steps 1-3): the deploy script installs it too, and stops if its folder or
+settings are missing.
 
 ## 2. Deploy (on the Mac)
 
@@ -68,8 +72,9 @@ HA's sign-in.
 - **Encryption key:** HA makes one. Download the **emergency kit** and save it in your password manager ("Home server
   Home Assistant backup key"): **without it a backup can't be restored.**
 
-During the trial that's all: no off-site copy, heartbeat or Mac pull. If HA stays, those come with a
-`home-assistant-backup.timer`, as for FreshRSS (PLAN.md, "Backups").
+The nightly `home-assistant-backup.timer` then copies the newest of these off-site and for the Mac ("Backups" below).
+**Keep the automatic backups on, encrypted:** the copy fails if HA's newest backup is more than 20 hours old (one missed night) or isn't
+encrypted.
 
 ## 5. Integrations, in the browser
 
@@ -125,13 +130,132 @@ Pick a release from <https://github.com/home-assistant/core/releases> and read i
 changes". Change the `image:` tag in `compose.yaml` and run `deploy/home-assistant/deploy-home-assistant.sh` again.
 HA can make a backup first: **Settings → System → Backups → Backup now**.
 
+## Backups
+
+Every night at 06:30, [`backup.sh`](backup.sh) (run by `home-assistant-backup.timer`) takes HA's newest automatic
+backup (§4: HA makes it at a time it picks, so far between about 05:00 and 05:40), checks it's recent (under 20 hours, so one missed night fails),
+readable to the end, encrypted and includes HA itself, copies it into `/var/lib/home-assistant/backups`
+(`home-assistant-<time>.tar.gz`, 7 kept), uploads an `age`-encrypted copy to the off-site bucket under
+`home-assistant/`, and pings healthchecks.io, which emails if a night fails or is missed. The Mac pulls the local copies
+daily at 09:25 (30 kept).
+
+The copy is HA's own backup tar, gzipped only so its name matches the other services' (its parts are already compressed
+and encrypted, so it barely shrinks). It holds everything HA restores: settings, `.storage/` (integrations, sign-ins,
+areas, dashboards, automations) and the history database. **It's encrypted with HA's backup key** everywhere (the
+emergency kit in your password manager); the off-site copy is `age`-encrypted on top, as every service's is. HA doesn't
+stop for it, and the copy doesn't touch HA.
+
+### 1. Off-site user (on the Mac)
+
+The off-site stack ([deploy/aws](../aws/README.md)) has a write-only user for Home Assistant, `<stack>-home-assistant`.
+Update the stack (the parameters keep their values):
+
+```bash
+aws cloudformation deploy --region eu-west-2 --stack-name greenhedges-offsite --template-file deploy/aws/offsite.yaml --capabilities CAPABILITY_NAMED_IAM
+```
+
+Then create its access key ("Application running outside AWS") in the console, **IAM → Users →
+`greenhedges-offsite-home-assistant` → Security credentials → Create access key**, straight into your password manager
+("Home server Home Assistant off-site key").
+
+### 2. Heartbeats
+
+In healthchecks.io, add a check "Home Assistant backup": period **1 day**, grace **2 hours**. Copy its ping URL. Add a
+second, "Home Assistant Pull Backup", for the Mac's pull (as the other services have; step 5).
+
+### 3. Folders, group and settings (on the server)
+
+The backups folder, readable by you (group `homeassistant`) for the Mac's pull, and the settings folder:
+
+```bash
+sudo groupadd --system homeassistant && sudo usermod -aG homeassistant "$USER" && sudo install -d -m 2750 -g homeassistant /var/lib/home-assistant/backups && sudo install -d -m 0750 /etc/home-assistant
+```
+
+The bucket, region and `age` public key are the ones the other services use; copy them from FreshRSS's backup settings:
+
+```bash
+sudo install -m 0600 /dev/null /etc/home-assistant/backup.env && sudo grep -E '^OFFSITE_(BUCKET|REGION|AGE_RECIPIENT)=' /etc/freshrss/backup.env | sudo tee /etc/home-assistant/backup.env > /dev/null
+```
+
+Then add the access key and the backup check's ping URL, pasted from your password manager and healthchecks.io
+([`backup.env.example`](backup.env.example) has the names):
+
+```bash
+sudoedit /etc/home-assistant/backup.env
+```
+
+```ini
+OFFSITE_ACCESS_KEY_ID=AKIA…
+OFFSITE_SECRET_ACCESS_KEY=…
+HEARTBEAT_PING_URL=https://hc-ping.com/<uuid>
+```
+
+### 4. Deploy and the first backup
+
+On the Mac (it installs the script and timer, restarts HA only if its image changed, and shows the next run):
+
+```bash
+deploy/home-assistant/deploy-home-assistant.sh
+```
+
+Then, on the server, run a backup now:
+
+```bash
+sudo systemctl start home-assistant-backup.service && journalctl -u home-assistant-backup -n 10 --no-pager
+```
+
+It shows `Backed up home-assistant-….tar.gz (…): HA's … (Automatic backup …, …, HA …)`, then `Off-site copy uploaded:
+s3://…/home-assistant/home-assistant-….tar.gz.age`, and the healthchecks.io check turns green.
+
+### 5. The Mac's pull
+
+On the Mac:
+
+```bash
+deploy/mac/install-backup-pull.sh home-assistant
+```
+
+It installs the launchd job (09:25 daily, into `~/Backups/HomeAssistant`) and prints one line. Add that line to
+`~/.ssh/authorized_keys` for your user on the server (`ttt ~/.ssh/authorized_keys`; it limits the key to read-only rsync
+of `/var/lib/home-assistant/backups/`, which you can read through the `homeassistant` group). Put the pull check's ping
+URL in its file:
+
+```bash
+ttt ~/.config/home-assistant/backup-ping-url
+```
+
+Then try it once, straight away so you can allow it in Little Snitch:
+
+```bash
+~/.local/bin/home-assistant-pull-backups
+```
+
+It ends `ok: newest is home-assistant-….tar.gz`, and the pull's check turns green.
+
 ## Restoring
 
-From one of HA's backups (in `/var/lib/home-assistant/config/backups`, or one downloaded from **Settings → System →
-Backups**): on a fresh install, at step 1 of §3 choose **Upload backup** (or pick one already in the backups folder)
-instead of creating a new home, and give it the **encryption key** from the emergency kit.
+From one of HA's own backups on the server (`/var/lib/home-assistant/config/backups`), or one downloaded from **Settings
+→ System → Backups**: on a fresh install, at step 1 of §3 choose **Upload backup** (or pick one already in the backups
+folder) instead of creating a new home, and give it the **encryption key** from the emergency kit.
 
-## Removing it (if the trial says no)
+From one of this backup's copies (`/var/lib/home-assistant/backups` on the server, or the Mac's in
+`~/Backups/HomeAssistant`), unzip it to HA's own tar first, on the Mac:
+
+```bash
+gunzip -k home-assistant-<time>.tar.gz
+```
+
+Or from the off-site copy: download `home-assistant/home-assistant-<time>.tar.gz.age` from the bucket (it may first
+need restoring from Glacier Deep Archive, up to 12 hours), then decrypt and unzip it on the Mac with the `age` private
+key from your password manager:
+
+```bash
+age -d -i <key file> home-assistant-<time>.tar.gz.age | gunzip > home-assistant-<time>.tar
+```
+
+Then upload that `.tar` as above (**Upload backup**, with the encryption key).
+
+## Removing it
 
 On the server:
 
@@ -139,5 +263,6 @@ On the server:
 sudo docker compose -f /opt/home-assistant/compose.yaml down --rmi all && sudo rm -rf /opt/home-assistant /var/lib/home-assistant
 ```
 
-Then take the `ha` block out of `deploy/caddy/Caddyfile` and redeploy Caddy, and take HA out of `SERVER.md`. Nothing in
+Then `sudo systemctl disable --now home-assistant-backup.timer && sudo rm /etc/systemd/system/home-assistant-backup.* && sudo rm -rf /etc/home-assistant`,
+take the `ha` block out of `deploy/caddy/Caddyfile` and redeploy Caddy, and take HA out of `SERVER.md`. Nothing in
 the house needs undoing: the hubs, devices and Alexa are untouched.

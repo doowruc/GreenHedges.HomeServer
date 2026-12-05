@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # One-off setup on the Mac for one service: backup SSH key, the pull script, and a daily launchd job.
-#   deploy/mac/install-backup-pull.sh <libre|weather|vehicle-manager|pay-and-pensions|utilities|presents|sure|freshrss|plex>
+#   deploy/mac/install-backup-pull.sh <libre|weather|vehicle-manager|pay-and-pensions|utilities|presents|sure|freshrss|plex|home-assistant>
 # Safe to re-run (updates the script and job, keeps the existing key).
 # On a re-run it then runs the pull once: Little Snitch asks about a changed script the first time it connects, and
 # if nobody answers at 09:00 the alert times out, the connection is denied and the pull fails. On a first run (new
 # key) the host doesn't accept the key yet, so it prints the command to run once the authorized_keys line is in.
 # Reads, from the environment or deploy/local.env, for the service's prefix P (LIBRECOLLECTOR,
-# WEATHERCOLLECTOR, VEHICLEMANAGER, PAYANDPENSIONS, UTILITIES, PRESENTS, SURE, FRESHRSS or PLEX): P_USER and P_HOST (else COLLECTORS_USER /
+# WEATHERCOLLECTOR, VEHICLEMANAGER, PAYANDPENSIONS, UTILITIES, PRESENTS, SURE, FRESHRSS, PLEX or HOME_ASSISTANT): P_USER and P_HOST (else COLLECTORS_USER /
 # COLLECTORS_HOST), and optionally P_BACKUP_DIR and P_LAUNCHD_LABEL. It saves them in
 # ~/.config/<collector>/backup-pull.env, which the pull script reads.
 set -euo pipefail
@@ -28,9 +28,10 @@ case "${1:-}" in
   sure) NAME=sure; TITLE=Sure; MINUTE=55 ;;
   freshrss) NAME=freshrss; TITLE=FreshRSS; MINUTE=5 ;;
   plex) NAME=plex; TITLE=Plex; MINUTE=15 ;;
-  *) echo "Usage: deploy/mac/install-backup-pull.sh <libre|weather|vehicle-manager|pay-and-pensions|utilities|presents|sure|freshrss|plex>" >&2; exit 2 ;;
+  home-assistant) NAME=home-assistant; TITLE=HomeAssistant; MINUTE=25 ;;
+  *) echo "Usage: deploy/mac/install-backup-pull.sh <libre|weather|vehicle-manager|pay-and-pensions|utilities|presents|sure|freshrss|plex|home-assistant>" >&2; exit 2 ;;
 esac
-P="$(echo "$NAME" | tr '[:lower:]' '[:upper:]')"
+P="$(echo "$NAME" | tr '[:lower:]-' '[:upper:]_')"   # home-assistant -> HOME_ASSISTANT
 setting() { local v="${P}_$1" c="COLLECTORS_$1"; echo "${!v:-${!c:-}}"; }
 
 LABEL_VAR="${P}_LAUNCHD_LABEL"; LABEL="${!LABEL_VAR:-local.$NAME.pull-backups}"
