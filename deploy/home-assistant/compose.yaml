@@ -14,7 +14,7 @@ services:
   homeassistant:
     # Pinned to a release. Upgrading is an edit here and a deploy: releases at
     # https://github.com/home-assistant/core/releases; read the release notes' "Backward-incompatible changes" first.
-    image: ghcr.io/home-assistant/home-assistant:2026.11.3
+    image: ghcr.io/home-assistant/home-assistant:2026.12.0
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
