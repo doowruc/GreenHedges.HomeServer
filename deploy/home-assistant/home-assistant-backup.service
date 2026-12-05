@@ -1,0 +1,22 @@
+# Home Assistant's nightly backup (backup.sh), started by home-assistant-backup.timer. Installed by
+# deploy/home-assistant/deploy-home-assistant.sh into /etc/systemd/system/. Runs as root, to read HA's own backups
+# (its config folder is root's, 0700); writes only the backups folder. No docker: HA makes the backup itself.
+# Settings: /etc/home-assistant/backup.env (root, 0600). Run it now with
+# `sudo systemctl start home-assistant-backup.service`; its output is in `journalctl -u home-assistant-backup`.
+[Unit]
+Description=Home Assistant backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/home-assistant/backup.sh
+EnvironmentFile=/etc/home-assistant/backup.env
+Nice=10
+IOSchedulingClass=idle
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ReadWritePaths=/var/lib/home-assistant/backups

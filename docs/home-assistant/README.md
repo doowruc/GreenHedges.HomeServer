@@ -1,8 +1,8 @@
 # Home Assistant
 
 [Home Assistant](https://www.home-assistant.io/) (HA) is open-source home automation: one app and dashboard for the
-house's smart devices, with automations across brands. **On trial** (see [PLAN.md](PLAN.md)): it runs alongside the
-devices' own hubs and Alexa, which are unchanged. It is third-party software: it runs here as it comes, in Docker, and
+house's smart devices, with automations across brands. Kept after a trial (see [PLAN.md](PLAN.md)): it runs
+alongside the devices' own hubs and Alexa, which are unchanged. It is third-party software: it runs here as it comes, in Docker, and
 nothing in `src/` is ours.
 
 - **Where:** `https://ha.<home domain>`, on the tailnet only, through Caddy (`deploy/caddy/`). The companion app uses
@@ -18,10 +18,12 @@ nothing in `src/` is ours.
 - **Setup:** [`deploy/home-assistant/HOST-SETUP.md`](../../deploy/home-assistant/HOST-SETUP.md). Update with
   `deploy/home-assistant/deploy-home-assistant.sh`.
 - **Sign-in:** HA's own accounts. The tailnet is the access boundary.
-- **Secrets:** none in the environment. The TP-Link sign-in and HA's tokens are in `.storage/`; the passwords and the
-  backup key are in the password manager.
+- **Secrets:** none in HA's environment. The TP-Link sign-in and HA's tokens are in `.storage/`; the passwords and the
+  backup key are in the password manager. The backup's off-site key and ping URL are in `/etc/home-assistant/backup.env`.
 
 ## Backups
 
-During the trial, HA's own: daily, 7 kept, encrypted with HA's backup key, in
-`/var/lib/home-assistant/config/backups`. No off-site copy, heartbeat or Mac pull yet; those come if HA stays.
+HA's own: daily, 7 kept, encrypted with HA's backup key, in `/var/lib/home-assistant/config/backups`. Every night at
+06:30 [`backup.sh`](../../deploy/home-assistant/backup.sh) copies the newest to `/var/lib/home-assistant/backups` (7
+kept), uploads an `age`-encrypted copy off-site and pings healthchecks.io; the Mac pulls the copies daily (30 kept).
+Setup and restoring: [`HOST-SETUP.md`](../../deploy/home-assistant/HOST-SETUP.md), "Backups" and "Restoring".
