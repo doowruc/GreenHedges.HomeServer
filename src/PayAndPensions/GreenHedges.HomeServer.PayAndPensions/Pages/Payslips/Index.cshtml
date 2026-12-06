@@ -78,7 +78,7 @@ else
                         <th class="text-end">Rise</th>
                         <th class="text-end">Take-home</th>
                         <th class="text-end">Year to date</th>
-                        <th class="text-end section-end" title="12 ÷ tax month × year to date">Predicted</th>
+                        <th class="text-end section-end"><span title="12 ÷ tax month × year to date">Predicted</span></th>
                         <th><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
@@ -144,15 +144,15 @@ else
                 <dd class="col-sm-8 col-lg-3">£@Money(t.EmployeePension)</dd>
                 <dt class="col-sm-4 col-lg-3">Pension (employer's)</dt>
                 <dd class="col-sm-8 col-lg-3">£@Money(t.EmployerPension)</dd>
-                <dt class="col-sm-4 col-lg-3" title="20% of your pension contributions (not those by salary sacrifice), reclaimed through Self Assessment by a higher-rate taxpayer with a relief-at-source pension">Higher-rate pension relief</dt>
+                <dt class="col-sm-4 col-lg-3"><span title="20% of your pension contributions (not those by salary sacrifice), reclaimed through Self Assessment by a higher-rate taxpayer with a relief-at-source pension">Higher-rate pension relief</span></dt>
                 <dd class="col-sm-8 col-lg-3">£@Money(t.PensionRelief)</dd>
                 <dt class="col-sm-4 col-lg-3">Take-home</dt>
                 <dd class="col-sm-8 col-lg-3">@Percent(t.TakeHomePercent) of gross</dd>
                 @if (t.StartAnnualSalary is not null)
                 {
-                    <dt class="col-sm-4 col-lg-3" title="Salary × 12 on the year's first payslip">Annual salary at start of year</dt>
+                    <dt class="col-sm-4 col-lg-3"><span title="Salary × 12 on the year's first payslip">Annual salary at start of year</span></dt>
                     <dd class="col-sm-8 col-lg-3">£@Money(t.StartAnnualSalary)</dd>
-                    <dt class="col-sm-4 col-lg-3" title="Salary × 12 on the year's last payslip so far">Annual salary at end of year</dt>
+                    <dt class="col-sm-4 col-lg-3"><span title="Salary × 12 on the year's last payslip so far">Annual salary at end of year</span></dt>
                     <dd class="col-sm-8 col-lg-3">£@Money(t.EndAnnualSalary)</dd>
                     <dt class="col-sm-4 col-lg-3">Annual salary increase</dt>
                     <dd class="col-sm-8 col-lg-3">£@Money(t.AnnualSalaryIncrease)</dd>

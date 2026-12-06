@@ -135,7 +135,7 @@
                                 {
                                     @if (row.BySource.TryGetValue(source, out var v))
                                     {
-                                        <td class="text-end" title="@v.Date.ToString("dd/MM/yyyy") at @v.Mileage.ToString("N0") miles">@v.Value.ToString("C0")</td>
+                                        <td class="text-end"><span title="@v.Date.ToString("dd/MM/yyyy") at @v.Mileage.ToString("N0") miles">@v.Value.ToString("C0")</span></td>
                                     }
                                     else
                                     {

@@ -32,8 +32,10 @@ Rules for every web app's pages (each app's `CLAUDE.md` has the rest of its fron
   marked; their tooltip just names them. Elements added later (a cloned form row) get theirs too.
 - Hover text adds something the text doesn't already say (how a figure was worked out, what an abbreviation means,
   what an icon button does); leave the title off rather than repeat what's showing.
-- Put the title on the text it explains, not on a block around it (a card, a table row), or the whole block is
-  underlined. A dropdown's toggle keeps the browser's title (Bootstrap can't put a tooltip on it).
+- Put the title on the text it explains, not on a block around it: the tooltip is centred on its element, so on a
+  card's label or a table cell it points at the middle of the block, away from the text. In a `div`, `th`, `td`, `dt`
+  and the like, put it on a `<span>` around the text (`TooltipPlacementTests` checks every page). A dropdown's toggle
+  keeps the browser's title (Bootstrap can't put a tooltip on it).
 - Shared front-end files live once in Common.Web's `wwwroot/` (a Razor class library), not copied into each app.
 - **Front-end libraries** (Bootstrap, Bootstrap Icons, Chart.js, DataTables, jQuery validation) come from npm, never a
   CDN: Common.Web's `package.json` (exact versions, `package-lock.json` committed; Dependabot updates them), restored

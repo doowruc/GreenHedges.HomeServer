@@ -27,7 +27,7 @@ else
                     }
                     <th class="text-end">VAT</th>
                     <th class="text-end">Total</th>
-                    <th class="text-end" title="The total a week, on average over the days it covers">Per week</th>
+                    <th class="text-end"><span title="The total a week, on average over the days it covers">Per week</span></th>
                     <th class="text-end">Paid</th>
                 </tr>
             </thead>
@@ -44,7 +44,7 @@ else
                     }
                     <td class="text-end">@BillsFormat.Money(s.Vat)</td>
                     <td class="text-end fw-semibold">@BillsFormat.Money(s.Total)</td>
-                    <td class="text-end" title="Over @BillsFormat.Plural(s.Days, "day", "days")">@(s.PerWeek is { } perWeek ? BillsFormat.Money(Math.Round(perWeek, 2)) : "")</td>
+                    <td class="text-end"><span title="Over @BillsFormat.Plural(s.Days, "day", "days")">@(s.PerWeek is { } perWeek ? BillsFormat.Money(Math.Round(perWeek, 2)) : "")</span></td>
                     <td class="text-end">@(s.Payments == 0 ? "" : BillsFormat.Money(s.Payments))</td>
                 </tr>
             }

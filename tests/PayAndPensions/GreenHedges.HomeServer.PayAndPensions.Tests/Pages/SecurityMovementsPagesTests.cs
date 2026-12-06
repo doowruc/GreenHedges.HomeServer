@@ -61,7 +61,7 @@ public class SecurityMovementsPagesTests(AppFactory app) : DatabaseTest, IClassF
 
         var transactions = await client.GetAsync($"{Url(ids, "Transactions")}?year=2023");
         Assert.Contains("Cost adjustment <span class=\"text-body-secondary small\">(2)</span>", transactions.Html);
-        Assert.Contains("Change in cash</th><td class=\"text-end\">£-230.00</td>", transactions.Html);
+        Assert.Contains("Change in cash</span></th><td class=\"text-end\">£-230.00</td>", transactions.Html);
 
         var again = await PreviewAsync(client, Url(ids, "Transactions/Import"), ("a.csv", OldFund), ("i.csv", NewFund));
         Assert.Contains("<strong>0</strong> new transactions to import.", again.Html);

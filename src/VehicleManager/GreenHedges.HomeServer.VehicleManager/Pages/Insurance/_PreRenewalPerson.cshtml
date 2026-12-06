@@ -70,7 +70,7 @@
                     <thead class="table-head">
                         <tr>
                             <th>Date</th><th>Vehicle</th><th>At Fault</th><th class="text-end">Total Value</th>
-                            @foreach (var cutOff in PreRenewal.CutOffYears) { <th class="text-center" title="Asked about claims in the last @cutOff years">@cutOff Yrs</th> }
+                            @foreach (var cutOff in PreRenewal.CutOffYears) { <th class="text-center"><span title="Asked about claims in the last @cutOff years">@cutOff Yrs</span></th> }
                         </tr>
                     </thead>
                     <tbody>
