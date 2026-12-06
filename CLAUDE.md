@@ -40,6 +40,8 @@ Rules for every web app's pages (each app's `CLAUDE.md` has the rest of its fron
   by its build (`npm ci`) and copied into its git-ignored `wwwroot/lib`. Its `.csproj` lists the files copied
   (`FrontEndLibrary`); pages link them as `~/_content/GreenHedges.HomeServer.Common.Web/lib/<package>/<path>` with
   `asp-append-version="true"`. A new file or package goes in both. `FrontEndLibrariesTests` checks every page.
+  Install scripts never run (its `.npmrc`, and the build's `npm ci --ignore-scripts`): keep it that way, as npm worms
+  spread through them. Dependabot waits 7 days before proposing a version (`cooldown`), past most hijacked releases.
 
 ## Git and pull requests
 

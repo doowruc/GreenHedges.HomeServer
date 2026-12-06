@@ -1,5 +1,6 @@
 # Weekly update PRs. Minor and patch updates come grouped, one PR per ecosystem; a major version gets its own PR.
-# CI tests each one; merge as usual (merge commit, on green CI).
+# CI tests each one; merge as usual (merge commit, on green CI). A version is proposed only once it's 7 days old
+# (cooldown): hijacked packages are usually found and pulled within hours or days, as with npm's in 2025.
 version: 2
 updates:
   # The web apps' front-end libraries (Bootstrap, Chart.js, DataTables, jQuery validation...), served from Common.Web.
@@ -7,6 +8,8 @@ updates:
     directory: /src/Common/GreenHedges.HomeServer.Common.Web
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       front-end:
         update-types: [minor, patch]
@@ -17,6 +20,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       nuget:
         update-types: [minor, patch]
@@ -26,6 +31,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         update-types: [minor, patch]

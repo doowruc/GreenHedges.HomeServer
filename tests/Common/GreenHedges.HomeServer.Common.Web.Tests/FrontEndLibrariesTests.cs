@@ -52,4 +52,21 @@ public class FrontEndLibrariesTests
         Assert.All(versions, v => Assert.Matches(@"^\d+\.\d+\.\d+$", v.Value.GetString()));
         Assert.True(File.Exists(Path.Combine(CommonWeb, "package-lock.json")));
     }
+
+    [Fact]
+    public void Packages_install_scripts_never_run()
+    {
+        // For a plain npm install by hand too (.npmrc), not only the build's npm ci --ignore-scripts.
+        Assert.Contains("ignore-scripts=true", File.ReadAllLines(Path.Combine(CommonWeb, ".npmrc")));
+        Assert.Contains("--ignore-scripts", File.ReadAllText(Path.Combine(CommonWeb, "GreenHedges.HomeServer.Common.Web.csproj")));
+    }
+
+    [Fact]
+    public void Dependabot_waits_a_week_before_proposing_a_version()
+    {
+        var config = File.ReadAllText(Path.Combine(Root, ".github", "dependabot.yml"));
+        var ecosystems = Regex.Matches(config, @"package-ecosystem: (\S+)").Count;
+        Assert.Equal(ecosystems, Regex.Matches(config, @"cooldown:\s+default-days: 7").Count);
+        Assert.Contains("package-ecosystem: npm", config);
+    }
 }
