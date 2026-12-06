@@ -1,0 +1,38 @@
+# Weekly update PRs. Minor and patch updates come grouped, one PR per ecosystem; a major version gets its own PR.
+# CI tests each one; merge as usual (merge commit, on green CI). A version is proposed only once it's 7 days old
+# (cooldown): hijacked packages are usually found and pulled within hours or days, as with npm's in 2025.
+version: 2
+updates:
+  # The web apps' front-end libraries (Bootstrap, Chart.js, DataTables, jQuery validation...), served from Common.Web.
+  - package-ecosystem: npm
+    directory: /src/Common/GreenHedges.HomeServer.Common.Web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      front-end:
+        update-types: [minor, patch]
+
+  # NuGet packages (Directory.Packages.props, central package management) and dotnet-ef (dotnet-tools.json). Grouped,
+  # so packages that must stay on one version (EF Core and dotnet-ef, OpenTelemetry) move together.
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      nuget:
+        update-types: [minor, patch]
+
+  # The CI workflow's actions.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        update-types: [minor, patch]

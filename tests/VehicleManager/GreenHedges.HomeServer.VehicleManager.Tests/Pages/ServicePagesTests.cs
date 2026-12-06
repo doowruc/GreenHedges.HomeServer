@@ -151,12 +151,12 @@ public class ServicePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
     {
         var id = await AddVehicleAsync();
         var client = app.ClientFor(UserId);
-        Assert.DoesNotContain("datatables.net@", (await client.GetAsync($"/Vehicles/Details/{id}")).Html);   // no fill-ups or services yet
+        Assert.DoesNotContain("/lib/datatables.net/js/dataTables.min.", (await client.GetAsync($"/Vehicles/Details/{id}")).Html);   // no fill-ups or services yet
 
         await AddServiceAsync(client, id, "2026-10-01", 45000);
         await AddServiceAsync(client, id, "2025-10-01", 135000, "Local Garage", "");
         var page = (await client.GetAsync($"/Vehicles/Details/{id}")).Html;
-        Assert.Contains("datatables.net@", page);
+        Assert.Contains("/lib/datatables.net/js/dataTables.min.", page);
         Assert.Matches(@"<script src=""/js/data-table[^""]*\.js""", page);
         Assert.Matches(@"<div class=""card-body py-2""><div class=""data-table dt-pending"" data-noun=""services"">", page);
         Assert.Matches(@"<td data-order=""2026-10-01"">01/10/2026</td>\s*<td class=""text-end"" data-order=""45000"">45,000</td>", page);
@@ -485,13 +485,13 @@ public class ServicePagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         await AddServiceAsync(client, id, "2026-10-01", 45000);
         var page = (await client.GetAsync($"/Vehicles/Details/{id}?tab=services")).Html;
         Assert.DoesNotContain("data-mileage-chart", page);   // one point isn't a chart
-        Assert.DoesNotContain("chart.js@", page);
+        Assert.DoesNotContain("/lib/chart.js/dist/chart.umd.", page);
 
         await AddServiceAsync(client, id, "2025-10-01", 35000, "Local Garage", "");
         page = (await client.GetAsync($"/Vehicles/Details/{id}?tab=services")).Html;
         Assert.Contains("Mileage at each service", page);
         Assert.Equal(["2025-10-01 35000 Local Garage False", "2026-10-01 45000 Main Dealer, Leeds False"], MileageChart(page));
-        Assert.Contains("chart.js@", page);
+        Assert.Contains("/lib/chart.js/dist/chart.umd.", page);
         Assert.Matches(@"<script src=""/js/mileage-chart[^""]*\.js""", page);
 
         // A previous owner's service is flagged, for the chart to draw differently.

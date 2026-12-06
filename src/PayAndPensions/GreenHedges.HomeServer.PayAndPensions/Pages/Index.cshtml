@@ -186,7 +186,7 @@ else
 @section Scripts {
     @if (Model.Latest is not null || Model.PensionChartJson is not null)
     {
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js"></script>
+        <script src="~/_content/GreenHedges.HomeServer.Common.Web/lib/chart.js/dist/chart.umd.js" asp-append-version="true"></script>
         <script src="~/js/pay-charts.js" asp-append-version="true"></script>
     }
 }

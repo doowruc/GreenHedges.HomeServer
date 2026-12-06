@@ -155,8 +155,8 @@ public class FuelPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFac
         foreach (var url in new[] { "/FuelLog", $"/Vehicles/Details/{vehicleId}" })
         {
             var page = (await client.GetAsync(url)).Html;
-            Assert.Contains("datatables.net@", page);
-            Assert.Contains("dataTables.bootstrap5.min.css", page);
+            Assert.Contains("/lib/datatables.net/js/dataTables.min.", page);
+            Assert.Contains("/lib/datatables.net-bs5/css/dataTables.bootstrap5.min.", page);
             Assert.Matches(@"<script src=""/js/data-table[^""]*\.js""", page);
             Assert.Matches(@"<div class=""card-body py-2"">\s*<div class=""data-table dt-pending"" data-noun=""fill-ups"">", page);   // same padding as the stat cards; first page only until it loads
             Assert.Matches(@"<td data-order=""2026-01-01"">01/01/2026</td>", page);   // dates sort as dates

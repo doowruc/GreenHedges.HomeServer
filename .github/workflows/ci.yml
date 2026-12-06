@@ -45,6 +45,13 @@ jobs:
         with:
           global-json-file: global.json
 
+      # Common.Web's build restores the web apps' front-end libraries with npm (its package.json) and copies them in.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/Common/GreenHedges.HomeServer.Common.Web/package-lock.json
+
       - name: Install age (used by the off-site backup tests)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq age
 

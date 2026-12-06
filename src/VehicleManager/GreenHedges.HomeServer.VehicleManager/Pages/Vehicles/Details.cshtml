@@ -358,7 +358,7 @@
     </script>
     @if (Model.Entries.Count > 0 || Model.ServiceChartJson is not null || Model.MotChartJson is not null || Model.PremiumChartJson is not null)
     {
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js"></script>
+        <script src="~/_content/GreenHedges.HomeServer.Common.Web/lib/chart.js/dist/chart.umd.js" asp-append-version="true"></script>
     }
     @if (Model.PremiumChartJson is not null)
     {

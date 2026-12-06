@@ -113,4 +113,26 @@ public class LayoutTests(AppFactory app) : DatabaseTest, IClassFixture<AppFactor
         var page = await app.ClientFor(null).GetAsync("/Error");
         Assert.Matches(@"<p class=""text-muted small"">Reference: <span class=""font-monospace"" title=""Find this in the logs to see what went wrong"">[0-9A-Za-z:]{8,}</span></p>", page.Html);
     }
+
+    [DatabaseFact]
+    public async Task Front_end_libraries_come_from_Common_Web_not_a_CDN()
+    {
+        var client = app.ClientFor(UserId);
+        var page = (await client.GetAsync("/")).Html;
+        Assert.DoesNotContain("cdn.", page);
+
+        var libraries = System.Text.RegularExpressions.Regex.Matches(page, @"(?:src|href)=""(/_content/GreenHedges\.HomeServer\.Common\.Web/lib/[^""]+)""")
+            .Select(m => m.Groups[1].Value).ToList();
+        Assert.Contains(libraries, l => l.Contains("/lib/bootstrap/dist/css/bootstrap.min."));
+        Assert.Contains(libraries, l => l.Contains("/lib/bootstrap/dist/js/bootstrap.bundle.min."));
+        Assert.Contains(libraries, l => l.Contains("/lib/bootstrap-icons/font/bootstrap-icons.min."));
+        foreach (var library in libraries)
+            Assert.True((await client.GetAsync(library)).Status == System.Net.HttpStatusCode.OK, library);
+
+        // Bootstrap Icons' stylesheet loads its font relative to itself (fingerprinted or not, it's in the same folder).
+        var icons = libraries.Single(l => l.Contains("/bootstrap-icons.min."));
+        var font = System.Text.RegularExpressions.Regex.Match((await client.GetAsync(icons)).Html, @"url\(""?(?:\./)?fonts/(bootstrap-icons\.woff2)").Groups[1].Value;
+        Assert.Equal("bootstrap-icons.woff2", font);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.GetAsync(icons[..(icons.LastIndexOf('/') + 1)] + "fonts/" + font)).Status);
+    }
 }

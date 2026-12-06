@@ -512,7 +512,8 @@ src/Common/GreenHedges.HomeServer.Common.Web/   shared with the other web apps: 
                  OpenTelemetry
 ```
 
-Bootstrap, Bootstrap Icons and Chart.js are loaded from the jsDelivr CDN.
+Bootstrap, Bootstrap Icons, Chart.js, DataTables and jQuery validation come from npm (Common.Web's `package.json`,
+kept up to date by Dependabot) and are served by the app itself, not a CDN.
 
 ## Tests
 

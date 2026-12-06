@@ -15,8 +15,8 @@
     <meta name="theme-color" content="#212529" />
     <meta name="apple-mobile-web-app-title" content="Presents" />
     <script src="~/js/color-mode.js" asp-append-version="true"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/_content/GreenHedges.HomeServer.Common.Web/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/_content/GreenHedges.HomeServer.Common.Web/lib/bootstrap-icons/font/bootstrap-icons.min.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
     <link rel="stylesheet" href="~/_content/GreenHedges.HomeServer.Common.Web/tooltips.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -102,7 +102,7 @@
         @RenderBody()
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/_content/GreenHedges.HomeServer.Common.Web/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
     @* Every title="…" becomes a Bootstrap tooltip, with a mark on what has one (Common.Web). *@
     <script src="~/_content/GreenHedges.HomeServer.Common.Web/tooltips.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

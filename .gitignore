@@ -471,3 +471,6 @@ notes/
 
 # macOS Finder metadata
 .DS_Store
+
+# Common.Web copies its front-end libraries here from node_modules at build (see its .csproj).
+src/Common/GreenHedges.HomeServer.Common.Web/wwwroot/lib/

@@ -37,4 +37,43 @@
     <InternalsVisibleTo Include="GreenHedges.HomeServer.Common.Web.Tests" />
   </ItemGroup>
 
+  <!-- The web apps' front-end libraries, from npm (package.json; Dependabot keeps them up to date) rather than a CDN.
+       Each build restores them when package-lock.json has changed (npm ci), then copies just the files the pages use
+       into wwwroot/lib (git-ignored), keeping each package's own paths, e.g. lib/bootstrap/dist/css/bootstrap.min.css.
+       Pages link them as ~/_content/GreenHedges.HomeServer.Common.Web/lib/... Using another file from a package means
+       adding it here. Needs Node.js (npm) wherever the solution is built: the Mac and CI. -->
+  <ItemGroup>
+    <!-- npm's files, not the apps': kept out of their build and publish output. -->
+    <Content Remove="package.json;package-lock.json" />
+    <None Include="package.json;package-lock.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrontEndLibrary Include="bootstrap/dist/css/bootstrap.min.css;bootstrap/dist/js/bootstrap.bundle.min.js" />
+    <FrontEndLibrary Include="bootstrap-icons/font/bootstrap-icons.min.css;bootstrap-icons/font/fonts/bootstrap-icons.woff2;bootstrap-icons/font/fonts/bootstrap-icons.woff" />
+    <FrontEndLibrary Include="chart.js/dist/chart.umd.js" />
+    <FrontEndLibrary Include="datatables.net/js/dataTables.min.js" />
+    <FrontEndLibrary Include="datatables.net-bs5/css/dataTables.bootstrap5.min.css;datatables.net-bs5/js/dataTables.bootstrap5.min.js" />
+    <FrontEndLibrary Include="jquery/dist/jquery.min.js" />
+    <FrontEndLibrary Include="jquery-validation/dist/jquery.validate.min.js" />
+    <FrontEndLibrary Include="jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js" />
+  </ItemGroup>
+
+  <Target Name="RestoreFrontEndLibraries" Inputs="package.json;package-lock.json" Outputs="node_modules/.package-lock.json">
+    <Exec Command="npm ci --no-audit --no-fund --ignore-scripts" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <!-- npm ci leaves the marker's date alone when nothing changed, so touch it for the up-to-date check above. -->
+    <Touch Files="node_modules/.package-lock.json" />
+  </Target>
+
+  <!-- Before the static web assets are worked out, so the copies are among them on the first build too. -->
+  <Target Name="CopyFrontEndLibraries" DependsOnTargets="RestoreFrontEndLibraries"
+          BeforeTargets="AssignTargetPaths;ResolveStaticWebAssetsInputs">
+    <Copy SourceFiles="@(FrontEndLibrary->'node_modules/%(Identity)')" DestinationFiles="@(FrontEndLibrary->'wwwroot/lib/%(Identity)')"
+          SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <Content Remove="wwwroot/lib/**" />
+      <Content Include="@(FrontEndLibrary->'wwwroot/lib/%(Identity)')" />
+    </ItemGroup>
+  </Target>
+
 </Project>

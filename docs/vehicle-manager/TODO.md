@@ -217,12 +217,15 @@ reasoning and the decisions: [HOMESERVER-MIGRATION.md](HOMESERVER-MIGRATION.md).
       than locally.
 - [ ] ~~**CI on GitHub Actions:**~~ *Comes with GreenHedges.HomeServer's CI after the import, with a SQL Server service container so the database tests run there too.* build (0 warnings) and run the unit and page tests on each push. Database tests skip
       without a connection string, so they can stay local.
-- [ ] **Dependency checks:** Dependabot for NuGet updates, or run `dotnet list package --vulnerable
-      --include-transitive` and check for outdated packages from time to time.
-- [ ] **Security headers:** a Content-Security-Policy allowing only self and the jsDelivr CDN (with Subresource
-      Integrity hashes on the CDN scripts and stylesheets), plus `X-Content-Type-Options` and `Referrer-Policy`.
-- [ ] **Rate limiting** on the upload pages (import and restore) and a maximum request size, using ASP.NET's
-      built-in rate limiter.
+- [x] **Dependency checks** (2026-12-06): Dependabot (`.github/dependabot.yml`) for NuGet, npm and the CI workflow's
+      actions, weekly, minor and patch updates grouped. CI already fails on a NuGet vulnerability advisory.
+- [x] **Front-end libraries from npm, not a CDN** (2026-12-06): Bootstrap, Bootstrap Icons, Chart.js, DataTables and
+      jQuery validation come from Common.Web's `package.json` (so Dependabot updates them), copied into its
+      `wwwroot/lib` at build, rather than from jsDelivr. A compromised CDN could have run script in the signed-in
+      pages; that, not exposure, was the real risk (in place of Subresource Integrity hashes on the CDN tags).
+- **No security headers or rate limiting** (decided 2026-12-05): the apps are private, reached only by me through
+  Tailscale and behind Auth0 and the allowed list, and nobody else can put anything on their pages. The uploads are
+  size-limited already (import 10 MB, restore 20 MB, ASP.NET's 30 MB cap).
 - [ ] ~~**Deployment**~~ *Replaced by Move to the home server (the home server, not Azure).* Was: if it's ever hosted: Azure App Service with settings in Key Vault or app settings, a managed
       identity for Azure SQL instead of a SQL password, and applying migrations as a deploy step rather than at
       startup.

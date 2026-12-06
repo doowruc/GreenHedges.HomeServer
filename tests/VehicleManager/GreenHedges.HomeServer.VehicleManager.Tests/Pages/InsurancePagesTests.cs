@@ -312,7 +312,7 @@ public class InsurancePagesTests(AppFactory app) : DatabaseTest, IClassFixture<A
         Assert.Matches(@"class=""nav-link active"" data-premium-view=""actual"" aria-pressed=""true"">Actual<", page.Html);
         Assert.Contains("data-premium-view=\"yearly\"", page.Html);
         Assert.Matches(@"src=""/js/premium-chart\.[^""]*js""", page.Html);   // fingerprinted
-        Assert.Contains("chart.umd.js", page.Html);
+        Assert.Contains("/lib/chart.js/dist/chart.umd.", page.Html);
     }
 
     [DatabaseFact]
