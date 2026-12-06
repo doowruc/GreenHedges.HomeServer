@@ -119,13 +119,13 @@ public class TransactionPagesTests(AppFactory app) : DatabaseTest, IClassFixture
         Assert.Contains("<option value=\"2020\" selected=\"selected\">2020-21</option>", latest.Html);
         Assert.Contains("2020-21 totals", latest.Text);
         Assert.Contains("Contribution <span class=\"text-body-secondary small\">(2)</span></th><td class=\"text-end\">£500.00</td>", latest.Html);
-        Assert.Contains("Paid in</th><td class=\"text-end\">£5,500.00</td>", latest.Html);
-        Assert.Contains("Change in cash</th><td class=\"text-end\">£100.00</td>", latest.Html);
+        Assert.Contains("Paid in</span></th><td class=\"text-end\">£5,500.00</td>", latest.Html);
+        Assert.Contains("Change in cash</span></th><td class=\"text-end\">£100.00</td>", latest.Html);
         Assert.DoesNotContain("05/04/20", latest.Text);
 
         var before = await client.GetAsync($"{Url(ids)}?year=2019");
         Assert.Contains("05/04/20", before.Text);
-        Assert.Contains("Paid in</th><td class=\"text-end\">£99.00</td>", before.Html);
+        Assert.Contains("Paid in</span></th><td class=\"text-end\">£99.00</td>", before.Html);
     }
 
     [DatabaseFact]

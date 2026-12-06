@@ -47,12 +47,12 @@
                         <th class="section-end">Label</th>
                         <th class="text-end">Value</th>
                         <th class="text-end">Change</th>
-                        <th class="text-end" title="The change on the previous value">Growth</th>
-                        <th class="text-end section-end" title="The value less the highest of these statements">Below highest</th>
-                        <th class="text-end" title="Days since the pension started">Days</th>
-                        <th class="text-end" title="The value ÷ the days since the pension started">Per day</th>
-                        <th class="text-end" title="Days since the previous statement">Period</th>
-                        <th class="text-end @(type.HasProjections ? "section-end" : null)" title="The change ÷ the period's days">Change per day</th>
+                        <th class="text-end"><span title="The change on the previous value">Growth</span></th>
+                        <th class="text-end section-end"><span title="The value less the highest of these statements">Below highest</span></th>
+                        <th class="text-end"><span title="Days since the pension started">Days</span></th>
+                        <th class="text-end"><span title="The value ÷ the days since the pension started">Per day</span></th>
+                        <th class="text-end"><span title="Days since the previous statement">Period</span></th>
+                        <th class="text-end @(type.HasProjections ? "section-end" : null)"><span title="The change ÷ the period's days">Change per day</span></th>
                         @if (type.HasProjections)
                         {
                             <th class="text-end">At retirement</th>

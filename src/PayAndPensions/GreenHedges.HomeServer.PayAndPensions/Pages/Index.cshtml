@@ -54,7 +54,7 @@ else
             <div class="small text-body-secondary">gross, @Money(year.Net) net, from @year.Payslips @(year.Payslips == 1 ? "payslip" : "payslips")</div>
         </div></div></div>
         <div class="col-6 col-lg-3"><div class="card shadow-sm h-100 stat-card"><div class="card-body">
-            <div class="label" title="12 ÷ tax month × year to date">@TaxYears.Label(year.TaxYear) predicted</div>
+            <div class="label"><span title="12 ÷ tax month × year to date">@TaxYears.Label(year.TaxYear) predicted</span></div>
             <div class="value">@Money(year.PredictedGross)</div>
             <div class="small text-body-secondary">
                 @if (last is not null)

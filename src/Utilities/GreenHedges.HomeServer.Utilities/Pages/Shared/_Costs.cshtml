@@ -52,7 +52,7 @@
                     <th class="text-end">Credits</th>
                     <th class="text-end">Calculated</th>
                     <th class="text-end">Difference</th>
-                    <th class="text-end" title="The month's cost a week: billed, less credits, over the days billed; calculated where nothing's billed yet">Per week</th>
+                    <th class="text-end"><span title="The month's cost a week: billed, less credits, over the days billed; calculated where nothing's billed yet">Per week</span></th>
                 </tr>
             </thead>
             <tbody class="amount">
@@ -72,7 +72,7 @@
                     <td class="text-end">@(m.Credits is < 0 ? Money(m.Credits) : "")</td>
                     <td class="text-end">@Money(m.Calculated)</td>
                     <td class="text-end">@Money(m.Difference)</td>
-                    <td class="text-end@(m.PerWeekCalculated ? " fst-italic" : "")" title="@(m.PerWeekCalculated ? $"Calculated, over {BillsFormat.Plural(m.CalculatedDays, "day", "days")}" : $"Billed, less credits, over {BillsFormat.Plural(m.BilledDays, "day", "days")}")">@Money(m.PerWeek)</td>
+                    <td class="text-end@(m.PerWeekCalculated ? " fst-italic" : "")"><span title="@(m.PerWeekCalculated ? $"Calculated, over {BillsFormat.Plural(m.CalculatedDays, "day", "days")}" : $"Billed, less credits, over {BillsFormat.Plural(m.BilledDays, "day", "days")}")">@Money(m.PerWeek)</span></td>
                 </tr>
             }
             </tbody>
