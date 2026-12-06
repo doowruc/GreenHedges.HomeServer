@@ -1,0 +1,16 @@
+{
+  "name": "greenhedges-homeserver-common-web",
+  "private": true,
+  "description": "The web apps' front-end libraries, served from Common.Web's wwwroot/lib (copied there at build: see the .csproj). Dependabot keeps them up to date.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "bootstrap": "5.3.3",
+    "bootstrap-icons": "1.11.3",
+    "chart.js": "4.4.4",
+    "datatables.net": "3.1.3",
+    "datatables.net-bs5": "3.1.3",
+    "jquery": "3.7.1",
+    "jquery-validation": "1.21.0",
+    "jquery-validation-unobtrusive": "4.0.0"
+  }
+}

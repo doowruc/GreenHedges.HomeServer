@@ -65,7 +65,7 @@ so test pages through the in-memory host rather than relying on the browser.
 - Packages: `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.EntityFrameworkCore.Design` (PrivateAssets=all), `ClosedXML`, `Auth0.AspNetCore.Authentication`, `Coravel` (scheduler), `Resend` (email); `OpenTelemetry.*` through Common.Web (keep them on one version). Keep EF packages and `dotnet-ef` on the same version.
 - Pinned only to fix vulnerability advisories in transitive packages (remove when the parent package catches up; each has
   a comment): `System.Security.Cryptography.Pkcs` (via SqlClient).
-- Front end: Bootstrap 5.3, Bootstrap Icons, Chart.js 4 and DataTables 3 (Bootstrap 5 styling, no jQuery; fuel log tables) from the jsDelivr CDN (no npm/bundler). Pages add CSS via the layout's `Styles` section. Small vanilla JS files in `wwwroot/js`.
+- Front end: Bootstrap 5.3, Bootstrap Icons, Chart.js 4 and DataTables 3 (Bootstrap 5 styling, no jQuery; fuel log tables), from npm through Common.Web (root `CLAUDE.md`, "Web apps' pages"; no bundler). Pages add CSS via the layout's `Styles` section. Small vanilla JS files in `wwwroot/js`.
 - en-GB culture throughout (dd/MM/yyyy, £). MPG uses UK gallons (4.54609 L).
 
 ## Layout
@@ -470,7 +470,7 @@ Shared with the other web apps, in `src/Common/GreenHedges.HomeServer.Common.Web
   A new table should follow the same pattern rather than get its own script.
 - Cells whose text doesn't sort as-is carry `data-order` (dates as ISO, Real MPG, £/litre after voucher).
 - Defaults: 10 rows per page; sorted by Date (newest first) then Vehicle (A–Z, found by `<th data-column="vehicle">`, absent on a vehicle's page). The Fuel Log query returns the same order so nothing moves when DataTables starts. If you change the page size, change the `dt-pending` row limit in `site.css` too (a test checks they agree).
-- `dt-pending` on the wrapper shows only the first page of rows until DataTables has loaded (no jump); the script removes it in a `finally`, so the full table still shows if the CDN fails.
+- `dt-pending` on the wrapper shows only the first page of rows until DataTables has loaded (no jump); the script removes it in a `finally`, so the full table still shows if DataTables fails to load.
 - Column widths stay put while paging, searching or switching tables: each table repeats rows in an invisible,
   zero-height `<tfoot class="column-sizer">` (`site.css`): the one with the most characters in each figure column (digits
   are `tabular-nums`, so equal width) and one per distinct name (vehicle, station, garage). `data-table.js` sets DataTables up

@@ -58,7 +58,7 @@ public class ReadingPagesTests(AppFactory app) : DatabaseTest, IClassFixture<App
         var json = WebUtility.HtmlDecode(Regex.Match(page.Html, "data-utility-chart=\"([^\"]*)\"").Groups[1].Value);
         using var chart = System.Text.Json.JsonDocument.Parse(json);
         Assert.Equal(["2021-01-31", "2021-02-10"], chart.RootElement.GetProperty("points").EnumerateArray().Select(p => p.GetProperty("date").GetString()));
-        Assert.Matches("<script src=\"https://cdn.jsdelivr.net/npm/chart.js@", page.Html);
+        Assert.Matches("<script src=\"/_content/GreenHedges\\.HomeServer\\.Common\\.Web/lib/chart\\.js/dist/chart\\.umd[^\"]*\\.js\"", page.Html);
         Assert.Matches("<script src=\"/js/utility-chart[^\"]*\\.js", page.Html);
     }
 

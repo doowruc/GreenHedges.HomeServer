@@ -145,7 +145,7 @@ else
     <partial name="_ValidationScriptsPartial" />
     @if (chartJson is not null || (Model.Costs is { } costs && CostChart.For(costs) is not null))
     {
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js"></script>
+        <script src="~/_content/GreenHedges.HomeServer.Common.Web/lib/chart.js/dist/chart.umd.js" asp-append-version="true"></script>
         <script src="~/js/utility-chart.js" asp-append-version="true"></script>
     }
 }

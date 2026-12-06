@@ -56,7 +56,7 @@ public class CostsPagesTests(AppFactory app) : DatabaseTest, IClassFixture<AppFa
         Assert.Equal([("Mar 30", 71.09m, 69.62m, true), ("Apr 30", 8.03m, 8.03m, true)],
             chart.RootElement.GetProperty("months").EnumerateArray().Select(m =>
                 (m.GetProperty("label").GetString(), m.GetProperty("billed").GetDecimal(), m.GetProperty("calculated").GetDecimal(), m.GetProperty("part").GetBoolean())));
-        Assert.Matches("<script src=\"https://cdn.jsdelivr.net/npm/chart.js@", page.Html);
+        Assert.Matches("<script src=\"/_content/GreenHedges\\.HomeServer\\.Common\\.Web/lib/chart\\.js/dist/chart\\.umd[^\"]*\\.js\"", page.Html);
     }
 
     [DatabaseFact]

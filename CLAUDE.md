@@ -15,6 +15,9 @@ docker compose up -d --wait  # local SQL Server (compose.yaml) for the web apps'
 ```
 
 - Package versions live in `Directory.Packages.props` (central package management); project files have no versions.
+- Building needs Node.js (npm) as well as the .NET SDK: Common.Web's build restores the web apps' front-end libraries.
+- Dependabot (`.github/dependabot.yml`) opens weekly update PRs for NuGet, npm and the CI actions; merge them like any
+  other PR, on green CI.
 - CI (`.github/workflows/ci.yml`) builds and runs every test, with its own SQL Server, on each PR and on `main`.
 - When fixing a bug, add a test that fails without the fix.
 
@@ -32,6 +35,11 @@ Rules for every web app's pages (each app's `CLAUDE.md` has the rest of its fron
 - Put the title on the text it explains, not on a block around it (a card, a table row), or the whole block is
   underlined. A dropdown's toggle keeps the browser's title (Bootstrap can't put a tooltip on it).
 - Shared front-end files live once in Common.Web's `wwwroot/` (a Razor class library), not copied into each app.
+- **Front-end libraries** (Bootstrap, Bootstrap Icons, Chart.js, DataTables, jQuery validation) come from npm, never a
+  CDN: Common.Web's `package.json` (exact versions, `package-lock.json` committed; Dependabot updates them), restored
+  by its build (`npm ci`) and copied into its git-ignored `wwwroot/lib`. Its `.csproj` lists the files copied
+  (`FrontEndLibrary`); pages link them as `~/_content/GreenHedges.HomeServer.Common.Web/lib/<package>/<path>` with
+  `asp-append-version="true"`. A new file or package goes in both. `FrontEndLibrariesTests` checks every page.
 
 ## Git and pull requests
 
